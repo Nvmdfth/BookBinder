@@ -27,17 +27,19 @@ export function AuthProvider({ children }) {
     checkSession();
   }, []);
 
-  const login = async (email, password) => {
+  /** Resolves null when the password was right but a code from their phone is needed too. */
+  const login = async (email, password, code) => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, code }),
     });
 
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.error || 'Login failed. Please check your credentials.');
     }
+    if (data.needsCode) return null;
 
     setUser(data.user);
     setIsAuthenticated(true);

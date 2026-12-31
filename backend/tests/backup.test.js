@@ -158,10 +158,10 @@ describe('POST /api/admin/restore', () => {
       .post('/api/admin/restore')
       .set('Cookie', authCookie('admin'))
       .field('confirm', 'REPLACE_ALL_DATA')
-      .attach('file', Buffer.from('archive-bytes'), 'backup.dump');
+      .attach('file', Buffer.from('PGDMP-bytes'), 'backup.dump');
 
     expect(res.status).toBe(200);
-    expect(restoreDatabase).toHaveBeenCalledWith(Buffer.from('archive-bytes'));
+    expect(restoreDatabase).toHaveBeenCalledWith(Buffer.from('PGDMP-bytes'));
   });
 
   it('re-applies the schema afterwards, so an older archive gains newer columns', async () => {
@@ -174,7 +174,7 @@ describe('POST /api/admin/restore', () => {
       .post('/api/admin/restore')
       .set('Cookie', authCookie('admin'))
       .field('confirm', 'REPLACE_ALL_DATA')
-      .attach('file', Buffer.from('archive-bytes'), 'backup.dump');
+      .attach('file', Buffer.from('PGDMP-bytes'), 'backup.dump');
 
     expect(res.status).toBe(200);
     expect(initDb).toHaveBeenCalledTimes(1);
@@ -186,7 +186,7 @@ describe('POST /api/admin/restore', () => {
     const res = await request(app)
       .post('/api/admin/restore')
       .set('Cookie', authCookie('admin'))
-      .attach('file', Buffer.from('archive-bytes'), 'backup.dump');
+      .attach('file', Buffer.from('PGDMP-bytes'), 'backup.dump');
 
     expect(res.status).toBe(400);
     expect(restoreDatabase).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('POST /api/admin/restore', () => {
         .post('/api/admin/restore')
         .set('Cookie', authCookie('admin'))
         .field('confirm', confirm)
-        .attach('file', Buffer.from('archive-bytes'), 'backup.dump');
+        .attach('file', Buffer.from('PGDMP-bytes'), 'backup.dump');
 
       expect(res.status).toBe(400);
       expect(restoreDatabase).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ describe('POST /api/admin/restore', () => {
       .post('/api/admin/restore')
       .set('Cookie', authCookie('admin'))
       .field('confirm', 'REPLACE_ALL_DATA')
-      .attach('file', Buffer.from('not-an-archive'), 'backup.dump');
+      .attach('file', Buffer.from('PGDMP-damaged'), 'backup.dump');
 
     expect(res.status).toBe(500);
     expect(res.body.error).toMatch(/magic string/);

@@ -13,6 +13,8 @@ const { isLongEnough, TOO_SHORT } = require('../utils/password');
 const { newLink, linkHash } = require('../utils/oneTimeLink');
 const { startSession, ensureUserWishlist, publicUser } = require('../utils/session');
 
+const { record } = require('../services/audit');
+
 const router = express.Router();
 
 const GONE = 'This invite has been used, cancelled or has run out. Ask for a new one.';
@@ -112,6 +114,7 @@ router.post('/join', async (req, res) => {
 
     await ensureUserWishlist(user.id);
     startSession(req, res, user);
+    record(user.email, `Joined with an invite from ${invite.invited_by}`);
     return res.status(201).json({ user: publicUser(user), bookshelfId: invite.bookshelf_id });
   } catch (error) {
     return fail(res, error, 'Could not create your account.');
@@ -155,6 +158,7 @@ router.post('/', async (req, res) => {
       [hash, req.user.id, bookshelfId ?? null, bookshelfId ? permission : null]
     );
     const invite = await findInvite(query, token);
+    record(req.user, bookshelfId ? `Made a link to share ${invite?.shelf_name || 'a shelf'}` : 'Made an invite link');
     return res.status(201).json({ ...made.rows[0], token, canJoin: invite?.can_join === true });
   } catch (error) {
     return fail(res, error, 'Could not make a link.');

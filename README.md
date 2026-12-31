@@ -46,6 +46,7 @@ Edit `.env` before the first boot. These values matter, and the app will not sta
 | `BOOKBINDER_ADMIN_EMAIL` / `_PASS` | Seeds the first administrator, and **only** on a genuinely empty database. See [Administrator Access](#-administrator-access). |
 | `GOOGLE_BOOKS_API_KEY` | Optional but recommended. Without it, wildcard searches hit Google's unauthenticated rate limit and start returning `429`. |
 | `TRUST_PROXY_HOPS` | How many reverse proxies sit in front of the app. `1` (the default) suits a Cloudflare Tunnel or a single nginx; use `0` when the port is reachable directly. Getting this wrong matters — see below. |
+| `BACKUP_PATH` | The folder for scheduled backups. Ideally on another disk. |
 | `APP_URL`, `SMTP_*` | Optional. The address people use, and an email account to send from, so they can reset their own passwords. Without them an admin makes reset links instead. |
 | `RATE_LIMIT_AUTH_MAX` / `_ADMIN_MAX` | Requests allowed per client IP per 15 minutes before a `429`. Defaults: 10 for `/api/auth/*`, 60 for `/api/admin/*`. |
 
@@ -140,7 +141,7 @@ The published container serves both the API and the built SPA on a single port, 
 docker compose exec app npm run reset-admin
 ```
 
-It prompts for the new password (twice, without echoing, so it stays out of your shell history) and resets the account named by `BOOKBINDER_ADMIN_EMAIL`. To target a different account:
+It prompts for the new password (twice, without echoing, so it stays out of your shell history) and resets the account named by `BOOKBINDER_ADMIN_EMAIL`. Two-step sign-in is turned off for it too, in case the phone is what was lost. To target a different account:
 
 ```bash
 docker compose exec app npm run reset-admin -- --email someone@example.com
@@ -159,25 +160,18 @@ Your data lives in two named Docker volumes:
 
 On a Linux host you'll find them under `/var/lib/docker/volumes/<name>/_data`. Both volumes survive `docker compose down`, container restarts, and image rebuilds — the only thing that destroys them is `docker compose down -v`.
 
-**From the admin console**, open Admin Console → Database Backup & Restore. There you can:
+**BookBinder backs itself up.** Once a day it writes one file holding the database and everyone's pictures to `BACKUP_PATH` (`./backups` unless you set it), and keeps the newest 14. Admin → Backups shows when the last one was made, warns admins anywhere in the app if they stop working, and lets you download one, go back to one, or change how often they run.
 
-* **Download a backup** — a `pg_dump` archive of the database, sent as an attachment. The
-  export is buffered on the server and only sent once `pg_dump` has exited successfully —
-  it does not stream — so a dump that fails midway never arrives as a truncated file
-  carrying a `200`.
-* **Restore a backup** — upload an archive to replace the database. You must type `REPLACE_ALL_DATA` to confirm; this is a guard against automation firing by accident, not a security control, so treat it as seriously as you'd treat dropping the database yourself.
-* **Mint and revoke API tokens** — for scripting backups without a browser session (see below).
+Two things to know:
 
-**Avatars are not included in a database backup.** Back up the uploads volume separately:
+* **A backup on the same disk goes with the disk.** Point `BACKUP_PATH` at another one, or download a copy now and then.
+* **Each file holds every account**, including password hashes. Keep it as private as the database.
 
-```bash
-docker run --rm -v bookbinder-uploads-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/bookbinder-uploads-$(date +%F).tar.gz -C /data .
-```
+Restoring replaces everything, so it asks you to type a word first. It accepts these files and the database-only `.dump` files below. Files from the API contain the database only, without pictures.
 
 ### Automating backups
 
-Mint a token from the admin console, then point anything that can send a header and save a response body at the endpoint. The whole contract is four lines:
+This is only for fetching backups from another program. Make an access key under Admin → Backups, then point anything that can send a header and save a response body at the endpoint. The whole contract is four lines:
 
 | | |
 |---|---|
@@ -219,7 +213,7 @@ Set the `Authorization` header, send, then *Save response → Save to a file*. W
 
 Restoring replaces every row in the database. Alongside the file, the restore endpoint requires a `confirm=REPLACE_ALL_DATA` field — without it, nothing happens. And because restoring rewrites the `users` table too, restoring an archive whose users differ from your current ones will sign you out; signing in again afterward is expected, not a bug.
 
-**Restoring also rewrites `api_tokens`,** since that table is part of the dump like any other. Any token minted after the archive was taken — including, potentially, the very credential the automation used to call the restore endpoint — reverts to whatever tokens existed at backup time and stops working. If a scheduled backup job starts failing with `401` right after a restore, mint a fresh token from the console; this is expected, not a sign the restore went wrong.
+**Restoring also rewrites `api_tokens`,** since that table is part of the dump like any other. Any token minted after the archive was taken — including, potentially, the very credential the automation used to call the restore endpoint — reverts to whatever tokens existed at backup time and stops working. If a scheduled backup job starts failing with `401` right after a restore, make a fresh key on the Admin page; this is expected, not a sign the restore went wrong.
 
 **Older backups restore too.** The restore clears the database and rebuilds it from the archive, then adds anything newer versions need. It all happens as one transaction, so if any part fails your current data is left as it was.
 

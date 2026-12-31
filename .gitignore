@@ -51,3 +51,6 @@ Thumbs.db
 
 # Docker Compose override or local configs (if desired to ignore)
 docker-compose.override.yml
+
+# Backups the app writes: they hold everyone's account data
+backups/

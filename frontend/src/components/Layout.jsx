@@ -3,8 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
 import { useTheme } from '../context/ThemeProvider';
 import ScanModal from './ScanModal';
+import Toast from './Toast';
 import {
-  Library, User, ShieldCheck, Sun, Moon, LogOut, UserCheck, ArrowLeft, ScanBarcode,
+  Library, User, ShieldCheck, Sun, Moon, LogOut, UserCheck, AlertTriangle, ArrowLeft, ScanBarcode,
 } from 'lucide-react';
 
 export default function Layout({ children }) {
@@ -17,6 +18,8 @@ export default function Layout({ children }) {
   // rather than assuming the page you happen to be on.
   const [scanOpen, setScanOpen] = useState(false);
 
+  const [message, setMessage] = useState(null);
+
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -27,7 +30,7 @@ export default function Layout({ children }) {
       await stopImpersonation();
       navigate('/admin');
     } catch (err) {
-      alert(err.message);
+      setMessage({ type: 'error', text: err.message });
     }
   };
 
@@ -83,12 +86,19 @@ export default function Layout({ children }) {
           <div className="impersonation" role="alert">
             <UserCheck size={18} style={{ flex: 'none' }} />
             <span style={{ flex: '1 1 200px' }}>
-              Currently Impersonating <strong>{user?.email}</strong>.
+              You are using BookBinder as <strong>{user?.email}</strong>. What you change is logged.
             </span>
             <button className="btn btn-secondary" onClick={handleStopImpersonation}>
               <ArrowLeft size={16} />
-              <span>Switch back to main profile</span>
+              <span>Back to my account</span>
             </button>
+          </div>
+        )}
+        {isAdmin && user?.backupWarning && location.pathname !== '/admin' && (
+          <div className="impersonation" role="alert">
+            <AlertTriangle size={18} style={{ flex: 'none' }} aria-hidden="true" />
+            <span style={{ flex: '1 1 200px' }}>{user.backupWarning}</span>
+            <Link to="/admin" className="btn btn-secondary">See backups</Link>
           </div>
         )}
         <div className="app-content">{children}</div>
@@ -105,6 +115,7 @@ export default function Layout({ children }) {
         {link('/profile', 'You', <User size={22} />, 'tray-link')}
       </nav>
 
+      <Toast message={message} onDismiss={() => setMessage(null)} />
       {scanOpen && <ScanModal onClose={() => setScanOpen(false)} />}
     </div>
   );

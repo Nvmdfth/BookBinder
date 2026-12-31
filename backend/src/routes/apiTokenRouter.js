@@ -3,6 +3,8 @@ const { query } = require('../db/db');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
 const { generateToken, hashToken } = require('../utils/apiToken');
 
+const { record } = require('../services/audit');
+
 const router = express.Router();
 
 // Cookie session only — deliberately, not authenticateApiToken. A Bearer
@@ -52,6 +54,7 @@ router.post('/', async (req, res) => {
       [req.user.id, name, hashToken(token)]
     );
 
+    record(req.user, `Made the access key ${name}`);
     return res.status(201).json({ ...result.rows[0], token });
   } catch (error) {
     console.error('Create API Token Error:', error);
@@ -81,6 +84,7 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'API token not found.' });
     }
 
+    record(req.user, 'Cancelled an access key');
     return res.json({ message: 'API token revoked.' });
   } catch (error) {
     console.error('Revoke API Token Error:', error);

@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const { query, withTransaction } = require('../db/db');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
 const { createResetLink } = require('./passwordResetRouter');
+const { record } = require('../services/audit');
+const { turnOffTwoStep } = require('../services/twoStep');
 const { isLongEnough, TOO_SHORT } = require('../utils/password');
 
 const router = express.Router();
@@ -14,11 +16,56 @@ const SWITCHES = {
   allow_member_invites: ON_OFF,
   enable_google_books: ON_OFF,
   enable_open_library: ON_OFF,
+  backup_schedule: ['off', 'daily', 'weekly'],
 };
 
 // Enforce auth and admin-only access globally to system settings routes
 router.use(authenticateToken);
 router.use(requireAdmin);
+
+const SWITCH_NAMES = {
+  allow_open_registration: 'open sign-up',
+  allow_member_invites: 'invites from members',
+  enable_google_books: 'Google Books lookups',
+  enable_open_library: 'Open Library lookups',
+  backup_schedule: 'scheduled backups',
+};
+
+/** What to call an account in the activity log. */
+const emailOf = async (id) => {
+  const found = await query('SELECT email FROM users WHERE id = $1', [id]).catch(() => null);
+  return found?.rows[0]?.email || `account ${id}`;
+};
+
+/** GET /api/settings/activity?before=<id> - The activity log, newest first */
+router.get('/activity', async (req, res) => {
+  try {
+    const before = Number.parseInt(req.query.before, 10) || null;
+    const result = await query(
+      `SELECT id, at, who, acting_as, what FROM audit_log
+        WHERE ($1::int IS NULL OR id < $1) ORDER BY id DESC LIMIT 50`,
+      [before]
+    );
+    return res.json(result.rows);
+  } catch (error) {
+    console.error('Activity Log Error:', error);
+    return res.status(500).json({ error: 'Could not load the activity log.' });
+  }
+});
+
+/** POST /api/settings/users/:userId/two-step/off - For someone who has lost their phone */
+router.post('/users/:userId/two-step/off', async (req, res) => {
+  const targetUserId = parseInt(req.params.userId, 10);
+  if (isNaN(targetUserId)) return res.status(400).json({ error: 'Invalid user ID.' });
+  try {
+    await turnOffTwoStep(targetUserId);
+    record(req.user, `Turned off two-step sign-in for ${await emailOf(targetUserId)}`);
+    return res.json({ message: 'Two-step sign-in is off for them.' });
+  } catch (error) {
+    console.error('Two-step Off Error:', error);
+    return res.status(500).json({ error: 'Could not turn off two-step sign-in.' });
+  }
+});
 
 /**
  * GET /api/settings - Retrieve global system parameters
@@ -62,6 +109,7 @@ router.put('/', async (req, res) => {
           'UPDATE system_settings SET value = $1, updated_at = NOW() WHERE key = $2',
           [valStr, key]
         );
+        record(req.user, `Set ${SWITCH_NAMES[key]} to ${{ true: 'on', false: 'off' }[valStr] || valStr}`);
       }
     }
 
@@ -124,7 +172,7 @@ router.post('/orphans/prune', async (req, res) => {
        )`
     );
 
-    console.log(`🧹 Database cleanup completed. Pruned orphaned book catalog rows.`);
+    record(req.user, `Removed ${pruneRes.rowCount} unused book records`);
 
     return res.json({
       message: 'Database catalog cleaning completed successfully.',
@@ -143,7 +191,7 @@ router.post('/orphans/prune', async (req, res) => {
 router.get('/users', async (req, res) => {
   try {
     const usersRes = await query(
-      `SELECT u.id, u.email, u.role, u.avatar_url, u.is_disabled, u.created_at,
+      `SELECT u.id, u.email, u.role, u.avatar_url, u.is_disabled, u.totp_enabled, u.created_at,
               (SELECT COUNT(*) FROM bookshelves WHERE user_id = u.id) AS bookshelf_count,
               (SELECT COUNT(*) FROM user_books WHERE user_id = u.id) AS book_count
        FROM users u
@@ -178,6 +226,7 @@ router.put('/users/:userId/disable', async (req, res) => {
       [!!is_disabled, targetUserId]
     );
 
+    record(req.user, `${is_disabled ? 'Stopped' : 'Allowed'} ${await emailOf(targetUserId)} signing in`);
     return res.json({
       message: `Account status updated successfully to ${is_disabled ? 'disabled' : 'active'}.`,
       userId: targetUserId,
@@ -215,6 +264,7 @@ router.put('/users/:userId/role', async (req, res) => {
       [role, targetUserId]
     );
 
+    record(req.user, `${role === 'admin' ? 'Made' : 'Removed'} ${await emailOf(targetUserId)} ${role === 'admin' ? 'an admin' : 'as an admin'}`);
     return res.json({
       message: `User role updated successfully to ${role}.`,
       userId: targetUserId,
@@ -255,7 +305,7 @@ router.put('/users/:userId/reset-password', async (req, res) => {
       [passHash, targetUserId]
     );
 
-    console.log(`🔐 Admin reset password successfully for user ID ${targetUserId}. Session revoked.`);
+    record(req.user, `Set a new password for ${await emailOf(targetUserId)}`);
 
     return res.json({
       message: 'User password reset completed successfully. Active sessions revoked.',
@@ -279,7 +329,9 @@ router.post('/users/:userId/reset-link', async (req, res) => {
   try {
     const found = await query('SELECT email FROM users WHERE id = $1', [targetUserId]);
     if (found.rows.length === 0) return res.status(404).json({ error: 'That account no longer exists.' });
-    return res.status(201).json({ token: await createResetLink(targetUserId, 24 * 60) });
+    const token = await createResetLink(targetUserId, 24 * 60);
+    record(req.user, `Made a password reset link for ${found.rows[0].email}`);
+    return res.status(201).json({ token });
   } catch (error) {
     console.error('Reset Link Error:', error);
     return res.status(500).json({ error: 'Could not make a reset link.' });
@@ -330,6 +382,7 @@ router.delete('/users/:userId', async (req, res) => {
   }
 
   try {
+    const email = await emailOf(targetUserId);
     const kept = await withTransaction(async (tx) => {
       // Holds off anyone adding a book under this account until it is gone
       await tx('SELECT id FROM users WHERE id = $1 FOR UPDATE', [targetUserId]);
@@ -348,7 +401,7 @@ router.delete('/users/:userId', async (req, res) => {
       await tx('DELETE FROM users WHERE id = $1', [targetUserId]);
       return moved.rowCount || 0;
     });
-    console.log(`Deleted user ${targetUserId}; ${kept} books they added elsewhere were kept.`);
+    record(req.user, `Deleted the account ${email}`);
 
     return res.json({ message: 'Account deleted.', userId: targetUserId, keptBooks: kept });
   } catch (error) {

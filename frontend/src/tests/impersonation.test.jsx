@@ -28,7 +28,7 @@ describe('Impersonation UI Banner (Layout)', () => {
     };
   });
 
-  it('renders top banner stating "Currently Impersonating <user>" when impersonating', () => {
+  it('renders top banner naming whose account it is when impersonating', () => {
     render(
       <MemoryRouter>
         <Layout>
@@ -39,11 +39,11 @@ describe('Impersonation UI Banner (Layout)', () => {
 
     const alertBanner = screen.getByRole('alert');
     expect(alertBanner).toBeInTheDocument();
-    expect(alertBanner).toHaveTextContent('Currently Impersonating target@library.com');
-    expect(screen.getByRole('button', { name: /Switch back to main profile/i })).toBeInTheDocument();
+    expect(alertBanner).toHaveTextContent('You are using BookBinder as target@library.com');
+    expect(screen.getByRole('button', { name: /Back to my account/i })).toBeInTheDocument();
   });
 
-  it('invokes stopImpersonation when clicking "Switch back to main profile"', () => {
+  it('invokes stopImpersonation when going back', () => {
     render(
       <MemoryRouter>
         <Layout>
@@ -52,7 +52,7 @@ describe('Impersonation UI Banner (Layout)', () => {
       </MemoryRouter>
     );
 
-    const switchBtn = screen.getByRole('button', { name: /Switch back to main profile/i });
+    const switchBtn = screen.getByRole('button', { name: /Back to my account/i });
     fireEvent.click(switchBtn);
 
     expect(mockAuth.current.stopImpersonation).toHaveBeenCalledTimes(1);
@@ -70,7 +70,7 @@ describe('Impersonation UI Banner (Layout)', () => {
     );
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Currently Impersonating/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You are using BookBinder as/i)).not.toBeInTheDocument();
   });
 });
 
@@ -131,6 +131,6 @@ describe('Admin tab visibility (Layout)', () => {
     expect(screen.queryByText('Admin')).not.toBeInTheDocument();
     // Removing the tab must not strand the admin: the banner's control is
     // gated on isImpersonating, not isAdmin.
-    expect(screen.getByRole('button', { name: /switch back to main profile/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back to my account/i })).toBeInTheDocument();
   });
 });

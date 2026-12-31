@@ -34,9 +34,12 @@ services:
       TRUST_PROXY_HOPS: 0
     volumes:
       - uploads_data_e2e:/app/backend/uploads
+      - backups_e2e:/app/backend/backups
 
 volumes:
   pg_data_e2e:
     name: bookbinder-e2e-pg-data
+  backups_e2e:
+    name: bookbinder-e2e-backups
   uploads_data_e2e:
     name: bookbinder-e2e-uploads-data

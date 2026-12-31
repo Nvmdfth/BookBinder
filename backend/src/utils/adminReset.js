@@ -21,7 +21,8 @@ const { MIN_PASSWORD_LENGTH } = require('./password');
  *
  * Never creates an account: a typo must fail loudly rather than quietly mint a
  * second administrator. Clears is_disabled too — a disabled account is as
- * locked out as a forgotten one, and half a recovery is no recovery.
+ * locked out as a forgotten one, and half a recovery is no recovery. Two-step
+ * sign-in is turned off for the same reason: the phone may be what was lost.
  *
  * The new hash changes the account's password signature, so every existing
  * session for it stops validating. That is the intent: whoever else was
@@ -52,7 +53,7 @@ async function resetUserPassword({ email, password }) {
   const hash = await bcrypt.hash(password, await bcrypt.genSalt(10));
 
   await query(
-    'UPDATE users SET password_hash = $1, is_disabled = FALSE, updated_at = NOW() WHERE id = $2',
+    'UPDATE users SET password_hash = $1, is_disabled = FALSE, totp_enabled = FALSE, totp_secret = NULL, updated_at = NOW() WHERE id = $2',
     [hash, user.id]
   );
 

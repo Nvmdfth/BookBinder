@@ -8,6 +8,7 @@ export default function Login() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState(null); // text once the server has asked for one
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -19,7 +20,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await login(email, password);
+      if (!await login(email, password, code || undefined)) return setCode('');
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -39,7 +40,7 @@ export default function Login() {
     >
       <form onSubmit={handleSubmit} style={styles.form}>
         <div style={styles.titleRow}>
-          <h2 style={styles.title}>Sign In</h2>
+          <h2 style={styles.title}>{code === null ? 'Sign In' : 'One more step'}</h2>
         </div>
 
         {error && (
@@ -49,37 +50,64 @@ export default function Login() {
           </div>
         )}
 
-        <div className="form-group">
-          <label className="form-label" htmlFor="login-email">Email</label>
-          <input
-            id="login-email"
-            type="email"
-            className="form-input"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="library@home.com"
-            required
-            disabled={loading}
-          />
-        </div>
+        {code === null ? (
+          <>
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-email">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="username"
+                className="form-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="library@home.com"
+                required
+                disabled={loading}
+              />
+            </div>
 
-        <div className="form-group">
-          <label className="form-label" htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            className="form-input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            disabled={loading}
-          />
-        </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-password">Password</label>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                className="form-input"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={loading}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="form-group">
+            <label className="form-label" htmlFor="login-code">Code from your authenticator app</label>
+            <input
+              id="login-code"
+              className="form-input"
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              autoFocus
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-describedby="login-code-hint"
+              required
+              disabled={loading}
+            />
+            <p id="login-code-hint" className="form-hint">Lost your phone? Type one of your recovery codes instead.</p>
+          </div>
+        )}
 
         <button type="submit" className="btn btn-primary" style={styles.submitBtn} disabled={loading}>
           <span>{loading ? 'Signing in…' : 'Sign In'}</span>
         </button>
-        <p style={{ ...styles.footer, marginTop: 8 }}><Link to="/reset">Forgot your password?</Link></p>
+        <p style={{ ...styles.footer, marginTop: 8 }}>
+          {code === null
+            ? <Link to="/reset">Forgot your password?</Link>
+            : <button type="button" className="text-btn" onClick={() => { setCode(null); setPassword(''); setError(null); }}>Start again</button>}
+        </p>
       </form>
     </AuthCard>
   );

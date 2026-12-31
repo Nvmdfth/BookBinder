@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { query } = require('../db/db');
+const { watchBorrowedSession } = require('../services/audit');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'bookbinder_super_secret_key';
 
@@ -63,6 +64,7 @@ async function authenticateToken(req, res, next) {
         return res.status(401).json({ error: 'Your admin access has ended. Please sign in again.' });
       }
       req.user.impersonator = { id: admin.id, email: admin.email, role: admin.role };
+      watchBorrowedSession(req, res);
     }
 
     next();

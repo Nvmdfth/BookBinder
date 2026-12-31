@@ -5,6 +5,9 @@ const { query } = require('../db/db');
 const { authenticateToken } = require('../middleware/authMiddleware');
 const { sessionCookieAttributes } = require('../utils/sessionCookie');
 const { startSession, ensureUserWishlist, publicUser } = require('../utils/session');
+const { spendCode } = require('../services/twoStep');
+const { record } = require('../services/audit');
+const { backupStatus } = require('../services/backupStore');
 const { canSendEmail } = require('../services/mailer');
 
 const router = express.Router();
@@ -99,16 +102,16 @@ router.post('/register', async (req, res) => {
  * POST /api/auth/login - User Authentication Login
  */
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, code } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return res.status(400).json({ error: 'Email and password fields are required.' });
   }
 
   try {
     // 1. Fetch user records
     const userRes = await query(
-      'SELECT id, email, password_hash, role, avatar_url, is_disabled, theme, palette FROM users WHERE email = $1',
+      'SELECT id, email, password_hash, role, avatar_url, is_disabled, theme, palette, totp_enabled, totp_secret FROM users WHERE email = $1',
       [email.trim().toLowerCase()]
     );
 
@@ -126,10 +129,21 @@ router.post('/login', async (req, res) => {
     // 2. Verify Hashed Password
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
+      record(user.email, 'Tried to sign in with the wrong password');
       return res.status(401).json({ error: 'Invalid email or password credentials.' });
     }
 
+    // The password was right but is not enough. Nothing is signed in until a code is.
+    if (user.totp_enabled) {
+      if (!code) return res.json({ needsCode: true });
+      if (!await spendCode(user, code)) {
+        record(user.email, 'Tried to sign in with the wrong two-step code');
+        return res.status(401).json({ error: 'That code did not work. Wait for a new one and try again.' });
+      }
+    }
+
     startSession(req, res, user);
+    record(user.email, 'Signed in');
 
     // Seed the default wishlist shelf if missing on login!
     await ensureUserWishlist(user.id);
@@ -174,8 +188,11 @@ router.get('/me', authenticateToken, async (req, res) => {
     }
 
     const user = userRes.rows[0];
+    // Told to admins wherever they are in the app: nobody visits a settings page to check
+    const backups = user.role === 'admin' ? await backupStatus().catch(() => null) : null;
     return res.json({
       id: user.id,
+      backupWarning: backups?.warning || null,
       email: user.email,
       role: user.role,
       avatarUrl: user.avatar_url,
@@ -226,6 +243,7 @@ router.post('/impersonate/:userId', authenticateToken, async (req, res) => {
     }
 
     startSession(req, res, targetUser, { impersonatorId: adminId });
+    record((req.user.impersonator || req.user).email, `Started using BookBinder as ${targetUser.email}`);
 
     await ensureUserWishlist(targetUser.id);
 
@@ -270,6 +288,7 @@ router.post('/unimpersonate', authenticateToken, async (req, res) => {
 
     const adminUser = adminRes.rows[0];
     startSession(req, res, adminUser);
+    record(adminUser.email, `Stopped using BookBinder as ${req.user.email}`);
 
     return res.json({
       message: 'Returned to main profile.',

@@ -1,14 +1,14 @@
 /**
- * The admin console's backup card.
+ * Backups on the Admin page.
  *
- * Two properties are worth pinning: a restore cannot be triggered without the
- * typed confirmation (the same string the API demands), and a minted token is
- * displayed once and never returns to the screen afterwards.
+ * Worth pinning: a restore needs its typed confirmation, a failing schedule is
+ * never shown as fine, and a new access key is displayed once.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import AccessKeys from '../components/AccessKeys';
 import BackupCard from '../components/BackupCard';
 
 beforeEach(() => {
@@ -28,54 +28,67 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('Restore confirmation', () => {
-  it('keeps the restore button disabled until the phrase matches exactly', async () => {
-    render(<BackupCard />);
+const FILES = ['03', '02', '01', '00'].map((d) => ({ name: `bookbinder-2026-12-${d}-030000.tar.gz`, size: 2048, at: `2026-12-${d === '00' ? '01' : d}T03:00:00Z` }));
+const status = (over) => ({ schedule: 'daily', keep: 14, files: FILES, warning: null, ...over });
+const say = vi.fn();
+const showCard = (data) => {
+  const other = fetch.getMockImplementation();
+  fetch.mockImplementation((url, o = {}) => (url === '/api/admin/backups' && (o.method || 'GET') === 'GET'
+    ? Promise.resolve({ ok: true, json: async () => data }) : other(url, o)));
+  return render(<BackupCard say={say} />);
+};
+const posts = (part) => fetch.mock.calls.filter(([u, o]) => String(u).includes(part) && o?.method === 'POST');
 
-    const button = await screen.findByRole('button', { name: /restore database/i });
-    expect(button).toBeDisabled();
-
-    const input = screen.getByLabelText(/type replace_all_data/i);
-    await userEvent.type(input, 'replace_all_data');
-    expect(button).toBeDisabled();
-
-    await userEvent.clear(input);
-    await userEvent.type(input, 'REPLACE_ALL_DATA');
-
-    const file = new File(['archive'], 'backup.dump', { type: 'application/octet-stream' });
-    await userEvent.upload(screen.getByLabelText(/backup archive/i), file);
-
-    expect(button).toBeEnabled();
+describe('Scheduled backups', () => {
+  it('says when the last one was, and keeps the older ones folded away', async () => {
+    showCard(status());
+    expect(await screen.findByText(/^Last backup: .*3/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Download the backup/ })).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 4' }));
+    expect(screen.getAllByRole('link', { name: /Download the backup/ })).toHaveLength(4);
   });
 
-  it('stays disabled with the phrase but no file chosen', async () => {
-    render(<BackupCard />);
-
-    const input = screen.getByLabelText(/type replace_all_data/i);
-    await userEvent.type(input, 'REPLACE_ALL_DATA');
-
-    expect(screen.getByRole('button', { name: /restore database/i })).toBeDisabled();
+  it('warns instead of reassuring when they are not working', async () => {
+    showCard(status({ warning: 'The last backup did not work: disk full' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+    expect(screen.queryByText(/Last backup:/)).not.toBeInTheDocument();
   });
-});
 
-describe('Avatar exclusion notice', () => {
-  it('states that uploads are not in the archive', async () => {
-    render(<BackupCard />);
+  it('restores only after the word is typed', async () => {
+    showCard(status());
+    await userEvent.click((await screen.findAllByRole('button', { name: /Go back to the backup/ }))[0]);
+    const go = screen.getByRole('button', { name: 'Replace everything' });
+    expect(go).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/to confirm/), 'Replace');
+    await userEvent.click(go);
+    expect(await screen.findByText(/Everything is back/)).toBeInTheDocument();
+    expect(posts('/restore').map(([u, o]) => [u, JSON.parse(o.body)])).toEqual([
+      [`/api/admin/backups/${FILES[0].name}/restore`, { confirm: 'REPLACE_ALL_DATA' }],
+    ]);
+  });
 
-    expect(await screen.findByText(/avatar images are not included/i)).toBeInTheDocument();
+  it('restores a file from this device', async () => {
+    showCard(status({ files: [] }));
+    await screen.findByText('No backups yet.');
+    await userEvent.upload(screen.getByLabelText('Backup file'), new File(['x'], 'old.dump'));
+    await userEvent.type(screen.getByLabelText(/to confirm/), 'replace');
+    await userEvent.click(screen.getByRole('button', { name: 'Replace everything' }));
+    await waitFor(() => expect(posts('/api/admin/restore')).toHaveLength(1));
+    const { body } = posts('/api/admin/restore')[0][1];
+    expect([body.get('file').name, body.get('confirm')]).toEqual(['old.dump', 'REPLACE_ALL_DATA']);
   });
 });
 
 describe('Token minting', () => {
   it('shows a new token once and not in the list afterwards', async () => {
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
-    await userEvent.type(screen.getByLabelText(/token name/i), 'nightly backup');
-    await userEvent.click(screen.getByRole('button', { name: /generate token/i }));
+    await userEvent.type(screen.getByLabelText(/what is it for/i), 'nightly backup');
+    await userEvent.click(screen.getByRole('button', { name: /make a key/i, hidden: true }));
 
     expect(await screen.findByText('bb_secretvalue')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /dismiss/i }));
+    await userEvent.click(screen.getByRole('button', { name: /i have saved it/i, hidden: true }));
 
     await waitFor(() => expect(screen.queryByText('bb_secretvalue')).not.toBeInTheDocument());
   });
@@ -99,9 +112,9 @@ describe('Token revocation', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });
 
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
-    const revokeButton = await screen.findByRole('button', { name: /revoke nightly backup/i });
+    const revokeButton = await screen.findByRole('button', { name: /cancel the key for nightly backup/i, hidden: true });
     await userEvent.click(revokeButton);
 
     // The first click's DELETE is still pending: the button must already be
@@ -131,45 +144,13 @@ describe('Token revocation', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });
 
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
-    const revokeButton = await screen.findByRole('button', { name: /revoke nightly backup/i });
+    const revokeButton = await screen.findByRole('button', { name: /cancel the key for nightly backup/i, hidden: true });
     await userEvent.click(revokeButton);
 
-    expect(await screen.findByText(/could not revoke/i)).toBeInTheDocument();
+    expect(await screen.findByText(/could not cancel the key/i)).toBeInTheDocument();
     expect(screen.getByText('nightly backup')).toBeInTheDocument();
-  });
-});
-
-describe('Banner exclusivity (M10)', () => {
-  it('clears a success notice when a later action fails, so both banners never show at once', async () => {
-    let backupCallCount = 0;
-    global.fetch = vi.fn((url, options = {}) => {
-      if (url === '/api/admin/tokens' && (options.method || 'GET') === 'GET') {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
-      }
-      if (url === '/api/admin/backup') {
-        backupCallCount += 1;
-        if (backupCallCount === 1) {
-          return Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob(['data'])) });
-        }
-        return Promise.resolve({ ok: false, json: () => Promise.resolve({ error: 'pg_dump failed' }) });
-      }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-    });
-
-    URL.createObjectURL = vi.fn(() => 'blob:mock');
-    URL.revokeObjectURL = vi.fn();
-
-    render(<BackupCard />);
-    const downloadButton = await screen.findByRole('button', { name: /download backup/i });
-
-    await userEvent.click(downloadButton);
-    expect(await screen.findByText(/backup downloaded/i)).toBeInTheDocument();
-
-    await userEvent.click(downloadButton);
-    expect(await screen.findByText(/pg_dump failed/i)).toBeInTheDocument();
-    expect(screen.queryByText(/backup downloaded/i)).not.toBeInTheDocument();
   });
 });
 
@@ -179,33 +160,33 @@ describe('Copy token feedback (M10)', () => {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
 
-    render(<BackupCard />);
-    await userEvent.type(screen.getByLabelText(/token name/i), 'nightly backup');
-    await userEvent.click(screen.getByRole('button', { name: /generate token/i }));
+    render(<AccessKeys />);
+    await userEvent.type(screen.getByLabelText(/what is it for/i), 'nightly backup');
+    await userEvent.click(screen.getByRole('button', { name: /make a key/i, hidden: true }));
     await screen.findByText('bb_secretvalue');
 
-    await userEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^copy$/i, hidden: true }));
 
-    expect(await screen.findByText(/could not copy the token/i)).toBeInTheDocument();
+    expect(await screen.findByText(/could not copy it/i)).toBeInTheDocument();
   });
 
   it('reports when the Clipboard API is unavailable (non-secure context)', async () => {
     Object.assign(navigator, { clipboard: undefined });
 
-    render(<BackupCard />);
-    await userEvent.type(screen.getByLabelText(/token name/i), 'nightly backup');
-    await userEvent.click(screen.getByRole('button', { name: /generate token/i }));
+    render(<AccessKeys />);
+    await userEvent.type(screen.getByLabelText(/what is it for/i), 'nightly backup');
+    await userEvent.click(screen.getByRole('button', { name: /make a key/i, hidden: true }));
     await screen.findByText('bb_secretvalue');
 
-    await userEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^copy$/i, hidden: true }));
 
-    expect(await screen.findByText(/clipboard access is unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/copying is not available here/i)).toBeInTheDocument();
   });
 });
 
 describe('API endpoint reference', () => {
   it('shows the pull endpoint with the bearer header an automation needs', async () => {
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
     expect(await screen.findByText(/GET .*\/api\/admin\/backup/)).toBeInTheDocument();
     // Both examples carry it — pulling and pushing use the same credential.
@@ -213,7 +194,7 @@ describe('API endpoint reference', () => {
   });
 
   it('shows the push endpoint with both required multipart fields', async () => {
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
     expect(await screen.findByText(/POST .*\/api\/admin\/restore/)).toBeInTheDocument();
     // Without the confirm field the endpoint 400s, so a reference that omits it
@@ -223,7 +204,7 @@ describe('API endpoint reference', () => {
   });
 
   it('uses the host the admin is actually on, so the examples are runnable as shown', async () => {
-    render(<BackupCard />);
+    render(<AccessKeys />);
 
     const pull = await screen.findByText(/GET .*\/api\/admin\/backup/);
     expect(pull.textContent).toContain(window.location.origin);

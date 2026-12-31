@@ -12,7 +12,7 @@ const ALL_SETTINGS = /SELECT key, value FROM system_settings$/;
 const UPDATE_SETTING = /UPDATE system_settings SET value/;
 const ORPHAN_LIST = /FROM books b LEFT JOIN user_books ub ON b.id = ub.book_id WHERE ub.id IS NULL/;
 const ORPHAN_PRUNE = /DELETE FROM books WHERE id IN/;
-const USERS_AUDIT = /SELECT u.id, u.email, u.role, u.avatar_url, u.is_disabled, u.created_at/;
+const USERS_AUDIT = /SELECT u.id, u.email, u.role, u.avatar_url, u.is_disabled, u.totp_enabled, u.created_at/;
 const UPDATE_DISABLED = /UPDATE users SET is_disabled/;
 const UPDATE_ROLE = /UPDATE users SET role/;
 const UPDATE_PASSWORD = /UPDATE users SET password_hash/;

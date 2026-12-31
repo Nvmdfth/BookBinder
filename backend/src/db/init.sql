@@ -187,3 +187,22 @@ CREATE TABLE IF NOT EXISTS password_resets (
 -- Off unless an administrator says otherwise: closing sign-up would mean little
 -- if every member could let people in anyway.
 INSERT INTO system_settings (key, value) VALUES ('allow_member_invites', 'false') ON CONFLICT (key) DO NOTHING;
+
+-- 15. Activity log. People are stored by name rather than linked, so the record
+-- of what someone did outlives their account.
+CREATE TABLE IF NOT EXISTS audit_log (
+    id SERIAL PRIMARY KEY,
+    at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    who VARCHAR(255) NOT NULL,
+    acting_as VARCHAR(255),
+    what TEXT NOT NULL
+);
+
+-- 16. Two-step sign-in. The secret is set when someone starts setting up and
+-- only counts once totp_enabled. Recovery codes are kept as SHA-256 hashes.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret VARCHAR(64);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery JSONB DEFAULT '[]'::jsonb;
+
+INSERT INTO system_settings (key, value) VALUES ('backup_schedule', 'daily'), ('backup_error', '') ON CONFLICT (key) DO NOTHING;

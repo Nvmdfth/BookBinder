@@ -13,7 +13,8 @@ describe('deleting an account', () => {
 
     expect(res.body.keptBooks).toBe(3);
     const order = sqlCalls().map(({ sql }) => sql.split(/\s+/).slice(0, 2).join(' '));
-    expect(order.slice(-5)).toEqual(['BEGIN', 'SELECT id', 'UPDATE user_books', 'DELETE FROM', 'COMMIT']);
+    // The line in the activity log follows, once the deletion has really happened
+    expect(order.slice(-6)).toEqual(['BEGIN', 'SELECT id', 'UPDATE user_books', 'DELETE FROM', 'COMMIT', 'INSERT INTO']);
   });
 
   it('deletes nothing if the handover fails', async () => {

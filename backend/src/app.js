@@ -15,6 +15,7 @@ const inviteRouter = require('./routes/inviteRouter');
 const { router: passwordResetRouter } = require('./routes/passwordResetRouter');
 const settingsRouter = require('./routes/settingsRouter');
 const { createAuthLimiter, createAdminLimiter } = require('./middleware/rateLimit');
+const twoStepRouter = require('./routes/twoStepRouter');
 const apiTokenRouter = require('./routes/apiTokenRouter');
 const backupRouter = require('./routes/backupRouter');
 
@@ -75,6 +76,8 @@ function createApp() {
   app.use('/api/auth/register', authLimiter);
   app.use('/api/invites/join', authLimiter);
   app.use('/api/password-reset', authLimiter, passwordResetRouter);
+  app.use('/api/two-step/off', createAuthLimiter());
+  app.use('/api/two-step', twoStepRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/users', userRouter);
   app.use('/api/bookshelves', bookshelfRouter);

@@ -4,7 +4,7 @@ const { app, mockSql, authCookie, PASSWORD_HASH } = require('./helpers/testApp')
 
 const SETTINGS_LOOKUP = /SELECT value FROM system_settings WHERE key = 'allow_open_registration'/;
 const USER_BY_EMAIL = /SELECT id FROM users WHERE email/;
-const LOGIN_LOOKUP = /SELECT id, email, password_hash, role, avatar_url, is_disabled, theme, palette FROM users WHERE email/;
+const LOGIN_LOOKUP = /SELECT id, email, password_hash, role, avatar_url, is_disabled, theme, palette, totp_enabled, totp_secret FROM users WHERE email/;
 const WISHLIST_CHECK = /SELECT id FROM bookshelves WHERE user_id = \$1 AND is_wishlist = TRUE/;
 const INSERT_USER = /INSERT INTO users/;
 const INSERT_WISHLIST = /INSERT INTO bookshelves/;

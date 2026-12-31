@@ -6,6 +6,8 @@ const { isLongEnough, TOO_SHORT } = require('../utils/password');
 const { newLink, linkHash } = require('../utils/oneTimeLink');
 const { canSendEmail, sendEmail, appUrl } = require('../services/mailer');
 
+const { record } = require('../services/audit');
+
 const router = express.Router();
 
 const GONE = 'This link has been used or has run out. Ask for a new one.';
@@ -76,10 +78,11 @@ router.post('/', async (req, res) => {
       if (spent.rows.length === 0) return false;
       const userId = spent.rows[0].user_id;
       await tx('DELETE FROM password_resets WHERE user_id = $1', [userId]);
-      await tx('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [hash, userId]);
-      return true;
+      const changed = await tx('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2 RETURNING email', [hash, userId]);
+      return changed.rows[0]?.email || 'Unknown';
     });
     if (!done) return res.status(404).json({ error: GONE });
+    record(done, 'Chose a new password with a reset link');
     return res.json({ message: 'Password changed. Sign in with your new one.' });
   } catch (error) {
     console.error('Password Reset Error:', error);

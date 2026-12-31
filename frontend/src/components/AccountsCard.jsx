@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Eye, Key, ShieldCheck, Trash2, UserCheck, UserMinus, UserPlus } from 'lucide-react';
+import { ChevronRight, Eye, Key, ShieldCheck, Smartphone, Trash2, UserCheck, UserMinus, UserPlus } from 'lucide-react';
 import Ask from './Ask';
 import DeleteAccount from './DeleteAccount';
 import LinkBox from './LinkBox';
@@ -12,6 +12,7 @@ const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric
 const aboutUser = (u) => [
   u.is_disabled ? 'Cannot sign in' : null,
   u.role === 'admin' ? 'Admin' : null,
+  u.totp_enabled ? 'Two-step on' : null,
   count(u.bookshelf_count, 'shelf', 'shelves'),
   count(u.book_count, 'book'),
 ].filter(Boolean).join(', ');
@@ -139,6 +140,14 @@ export default function AccountsCard({ me, onViewAs, say }) {
         <Modal onClose={() => setManaging(null)} title={managing.email} width="460px">
           <MenuRow icon={<Eye />} label="Use BookBinder as them" hint="See exactly what they see. The activity log records it." onClick={() => onViewAs(managing)} disabled={managing.is_disabled} />
           <MenuRow icon={<Key />} label="Make a password reset link" onClick={() => resetLink(managing)} disabled={managing.is_disabled} />
+          {managing.totp_enabled && (
+            <MenuRow
+              icon={<Smartphone />}
+              label="Turn off two-step sign-in"
+              hint="For when they have lost their phone."
+              onClick={() => run(`/api/settings/users/${managing.id}/two-step/off`, 'POST', undefined, `${managing.email} can sign in with just their password.`)}
+            />
+          )}
           <MenuRow icon={<ShieldCheck />} label={managing.role === 'admin' ? 'Remove admin' : 'Make admin'} onClick={() => askRole(managing)} />
           <MenuRow
             icon={managing.is_disabled ? <UserCheck /> : <UserMinus />}

@@ -9,6 +9,8 @@ const { query } = require('../db/db');
 const { authenticateToken, JWT_SECRET } = require('../middleware/authMiddleware');
 const { sessionCookieOptions } = require('../utils/sessionCookie');
 
+const { record } = require('../services/audit');
+
 const router = express.Router();
 
 // Ensure upload directory exists
@@ -106,6 +108,9 @@ router.put('/profile', authenticateToken, async (req, res) => {
       'UPDATE users SET email = $1, password_hash = $2, updated_at = NOW() WHERE id = $3',
       [updatedEmail, updatedHash, userId]
     );
+
+    if (passwordChanged) record(req.user, 'Changed their password');
+    if (updatedEmail !== user.email) record(req.user, `Changed their email to ${updatedEmail}`);
 
     // 6. If password was changed, update token to prevent session logout on current device
     if (passwordChanged) {

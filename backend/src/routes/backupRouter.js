@@ -2,8 +2,10 @@ const express = require('express');
 const multer = require('multer');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
 const { authenticateApiToken } = require('../middleware/apiTokenAuth');
-const { initDb } = require('../db/db');
-const { dumpDatabase, restoreDatabase, MAX_ARCHIVE_BYTES } = require('../services/pgBackup');
+const { dumpDatabase, MAX_ARCHIVE_BYTES } = require('../services/pgBackup');
+const { backUpNow, backupPath, backupStatus, restoreBackup } = require('../services/backupStore');
+const { record } = require('../services/audit');
+const fs = require('fs/promises');
 
 const router = express.Router();
 
@@ -63,6 +65,8 @@ router.get('/backup', async (req, res) => {
     const archive = await dumpDatabase();
     const stamp = new Date().toISOString().slice(0, 10);
 
+    record(req.user, 'Downloaded a copy of the database');
+
     // The archive contains every user's row, bcrypt password hashes included —
     // it must never sit in a shared cache or a browser's disk cache.
     res.setHeader('Cache-Control', 'no-store');
@@ -93,19 +97,61 @@ router.post('/restore', uploadArchive, async (req, res) => {
     return res.status(400).json({ error: 'A backup archive file is required.' });
   }
 
+  return restoreFrom(req, res, req.file.buffer);
+});
+
+async function restoreFrom(req, res, file) {
   try {
-    await restoreDatabase(req.file.buffer);
-    // The archive brings its own schema with it. One taken before a column was
-    // added would leave every query that names it failing until a restart.
-    await initDb();
-    console.log(`♻️ Database restored from an archive uploaded by user ID ${req.user.id}.`);
-    return res.json({
-      message: 'Database restored successfully. You may need to sign in again.',
-    });
+    await restoreBackup(file);
+    // After, not before: the log is part of what was just replaced
+    record(req.user, 'Restored everything from a backup');
+    return res.json({ message: 'Everything is back as it was in that backup. You may need to sign in again.' });
   } catch (error) {
     console.error('Database Restore Error:', error.message);
-    return res.status(500).json({ error: error.message });
+    return res.status(error.status || 500).json({ error: error.message });
   }
+}
+
+/** GET /api/admin/backups - The schedule, what is on file, and any warning */
+router.get('/backups', async (req, res) => {
+  try {
+    return res.json(await backupStatus());
+  } catch (error) {
+    console.error('Backup Status Error:', error);
+    return res.status(500).json({ error: 'Could not check the backups.' });
+  }
+});
+
+/** POST /api/admin/backups - Make one now, pictures included */
+router.post('/backups', async (req, res) => {
+  try {
+    const name = await backUpNow();
+    record(req.user, 'Made a backup');
+    return res.status(201).json({ name });
+  } catch (error) {
+    console.error('Backup Error:', error);
+    return res.status(500).json({ error: `The backup did not work: ${error.message}` });
+  }
+});
+
+const findBackup = async (req, res, next) => {
+  req.backup = await backupPath(req.params.name).catch(() => null);
+  return req.backup ? next() : res.status(404).json({ error: 'That backup is no longer here.' });
+};
+
+/** GET /api/admin/backups/:name - Download one */
+router.get('/backups/:name', findBackup, (req, res) => {
+  record(req.user, `Downloaded the backup ${req.params.name}`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.download(req.backup, req.params.name, { cacheControl: false });
+});
+
+/** POST /api/admin/backups/:name/restore - { confirm }. Same guard as an uploaded file. */
+router.post('/backups/:name/restore', findBackup, async (req, res) => {
+  if (req.body?.confirm !== CONFIRM_PHRASE) {
+    return res.status(400).json({ error: `Restore replaces all data and cannot be undone. Send confirm="${CONFIRM_PHRASE}" to proceed.` });
+  }
+  return restoreFrom(req, res, await fs.readFile(req.backup));
 });
 
 module.exports = router;
