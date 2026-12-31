@@ -82,11 +82,11 @@ async function tourModals(page, shelfIds) {
   await section('Overlays');
 
   await page.goto(`${BASE}/`);
-  await page.getByRole('button', { name: /New Bookshelf/i }).click();
+  await page.getByRole('button', { name: /New shelf/i }).click();
   await shot(page, 'modal-construct-bookshelf');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: /Book Roulette/i }).click();
+  await page.getByRole('button', { name: /Pick an unread book/i }).click();
   await page.waitForTimeout(1200); // it spins before it lands
   await shot(page, 'modal-book-roulette');
   await page.keyboard.press('Escape');
@@ -103,7 +103,8 @@ async function tourModals(page, shelfIds) {
   await shot(page, 'modal-catalogue-card');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: /Share Shelf/i }).click();
+  await page.getByRole('button', { name: 'Shelf options' }).click();
+  await page.getByRole('button', { name: /Share this shelf/i }).click();
   await shot(page, 'modal-share-console');
   await page.keyboard.press('Escape');
 }

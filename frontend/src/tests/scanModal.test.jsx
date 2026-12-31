@@ -281,9 +281,9 @@ describe('ScanModal', () => {
       await readyModal();
       await addDuneToShelf(user);
 
-      await user.click(screen.getByRole('button', { name: /File 1 volume/ }));
+      await user.click(screen.getByRole('button', { name: /File 1 book/ }));
 
-      await screen.findByText('Filed 1 volume.');
+      await screen.findByText('Filed 1 book.');
       const call = fetchSpy.mock.calls.find(([url]) => String(url).includes('/api/books/file'));
       expect(JSON.parse(call[1].body)).toEqual({ bookId: 42, bookshelfId: 1 });
     });
@@ -301,7 +301,7 @@ describe('ScanModal', () => {
 
       await readyModal();
       await addDuneToShelf(user);
-      await user.click(screen.getByRole('button', { name: /File 1 volume/ }));
+      await user.click(screen.getByRole('button', { name: /File 1 book/ }));
 
       expect(await screen.findByText(/already mapped inside this bookshelf/)).toBeInTheDocument();
       expect(screen.getByText(/Frank Herbert → Sci-Fi/)).toBeInTheDocument();
@@ -328,7 +328,7 @@ describe('ScanModal', () => {
       await user.selectOptions(screen.getByRole('combobox'), '2');
       await user.click(screen.getByRole('button', { name: 'Add to tray' }));
 
-      await user.click(await screen.findByRole('button', { name: /File 2 volumes/ }));
+      await user.click(await screen.findByRole('button', { name: /File 2 books/ }));
 
       expect(
         await screen.findByText('Filed 1, but 1 could not be filed. They are still in the tray.')
@@ -367,9 +367,9 @@ describe('ScanModal', () => {
       await user.selectOptions(screen.getByRole('combobox'), '1');
       await user.click(screen.getByRole('button', { name: 'Add to tray' }));
 
-      await user.click(await screen.findByRole('button', { name: /File 1 volume/ }));
+      await user.click(await screen.findByRole('button', { name: /File 1 book/ }));
 
-      await screen.findByText('Filed 1 volume.');
+      await screen.findByText('Filed 1 book.');
       const call = fetchSpy.mock.calls.find(([url]) => String(url).includes('/api/books/manual'));
       expect(JSON.parse(call[1].body)).toEqual({
         bookshelfId: 1,
@@ -432,7 +432,7 @@ describe('ScanModal', () => {
       await reopenModal();
 
       expect(
-        await screen.findByText('Restored 1 unfiled volume from your last session.')
+        await screen.findByText('Restored 1 unfiled book from your last session.')
       ).toBeInTheDocument();
       expect(screen.getByText(/Frank Herbert → Sci-Fi/)).toBeInTheDocument();
     });
@@ -452,8 +452,8 @@ describe('ScanModal', () => {
       await readyModal();
       await addDuneToShelf(user);
 
-      await user.click(screen.getByRole('button', { name: /File 1 volume/ }));
-      await screen.findByText('Filed 1 volume.');
+      await user.click(screen.getByRole('button', { name: /File 1 book/ }));
+      await screen.findByText('Filed 1 book.');
 
       expect(storage.getItem('bookbinder_scan_tray_7')).toBeNull();
 
@@ -475,13 +475,13 @@ describe('ScanModal', () => {
 
       await readyModal();
       await addDuneToShelf(user);
-      await user.click(screen.getByRole('button', { name: /File 1 volume/ }));
+      await user.click(screen.getByRole('button', { name: /File 1 book/ }));
       await screen.findByText(/already mapped inside this bookshelf/);
 
       await reopenModal();
 
       expect(
-        await screen.findByText('Restored 1 unfiled volume from your last session.')
+        await screen.findByText('Restored 1 unfiled book from your last session.')
       ).toBeInTheDocument();
     });
   });

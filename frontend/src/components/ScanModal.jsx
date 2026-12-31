@@ -261,7 +261,7 @@ export default function ScanModal({ onClose }) {
     if (failures.length === 0) {
       setMessage({
         type: 'success',
-        text: `Filed ${filed} ${filed === 1 ? 'volume' : 'volumes'}.`,
+        text: `Filed ${filed} ${filed === 1 ? 'book' : 'books'}.`,
       });
     } else {
       setMessage({
@@ -269,7 +269,7 @@ export default function ScanModal({ onClose }) {
         text:
           filed > 0
             ? `Filed ${filed}, but ${failures.length} could not be filed. They are still in the tray.`
-            : `Could not file ${failures.length} ${failures.length === 1 ? 'volume' : 'volumes'}.`,
+            : `Could not file ${failures.length} ${failures.length === 1 ? 'book' : 'books'}.`,
       });
     }
   };
@@ -322,7 +322,7 @@ export default function ScanModal({ onClose }) {
         <div style={{ ...styles.banner, ...styles.bannerInfo }} role="status">
           <RefreshCw size={17} />
           <span>
-            Restored {restoredCount} unfiled {restoredCount === 1 ? 'volume' : 'volumes'} from your last session.
+            Restored {restoredCount} unfiled {restoredCount === 1 ? 'book' : 'books'} from your last session.
           </span>
         </div>
       )}
@@ -500,13 +500,13 @@ export default function ScanModal({ onClose }) {
             Scan tray
           </span>
           <span className="typed" style={styles.trayCount}>
-            {tray.length} {tray.length === 1 ? 'VOLUME' : 'VOLUMES'}
+            {tray.length} {tray.length === 1 ? 'book' : 'books'}
           </span>
         </div>
 
         {tray.length === 0 ? (
           <p style={styles.trayEmpty}>
-            Confirmed volumes gather here. Nothing is filed until you say so.
+            Books you scan gather here. Nothing is saved until you file them.
           </p>
         ) : (
           <>
@@ -552,7 +552,7 @@ export default function ScanModal({ onClose }) {
                     Filing…
                   </>
                 ) : (
-                  `File ${tray.length} ${tray.length === 1 ? 'volume' : 'volumes'}`
+                  `File ${tray.length} ${tray.length === 1 ? 'book' : 'books'}`
                 )}
               </button>
             </div>
@@ -656,7 +656,6 @@ const styles = {
   barcodeChip: {
     fontFamily: 'var(--font-stamp), monospace',
     fontSize: '0.78rem',
-    letterSpacing: '0.09em',
     padding: '3px 9px',
     borderRadius: 'var(--radius-sm)',
     background: 'var(--surface-raised)',
@@ -696,7 +695,6 @@ const styles = {
   },
   trayCount: {
     fontSize: '0.62rem',
-    letterSpacing: '0.15em',
     color: 'var(--text-muted)',
   },
   trayEmpty: {

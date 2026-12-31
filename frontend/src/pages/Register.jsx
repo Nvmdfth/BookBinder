@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
-import { UserPlus, AlertCircle, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import AuthCard from '../components/AuthCard';
 
 export default function Register() {
@@ -57,12 +57,11 @@ export default function Register() {
 
   return (
     <AuthCard
-      accession={isLocked ? 'BB · CARD 002 · DRAWER SEALED' : 'BB · CARD 002 · NEW BORROWER'}
       footer={
         !isLocked && (
           <p style={styles.footer}>
             Already have an account?{' '}
-            <Link to="/login" style={styles.footerLink}>Sign In here</Link>
+            <Link to="/login" style={styles.footerLink}>Sign in</Link>
           </p>
         )
       }
@@ -71,8 +70,8 @@ export default function Register() {
       {isLocked ? (
         <div style={styles.locked}>
           <ShieldAlert size={40} style={{ color: 'var(--warning-color)' }} className="error-shake" />
-          <span className="stamp stamp-tilt stamp-warning" style={styles.lockedStamp}>
-            Registration Closed
+          <span className="stamp stamp-warning" style={styles.lockedStamp}>
+            Registration is closed
           </span>
           <p style={styles.lockedMsg}>
             Public registration is currently disabled on this instance. Please contact your system
@@ -85,8 +84,7 @@ export default function Register() {
       ) : (
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.titleRow}>
-            <h2 style={styles.title}>Register Account</h2>
-            <span className="stamp stamp-tilt stamp-muted">New Card</span>
+            <h2 style={styles.title}>Create an account</h2>
           </div>
 
           {error && (
@@ -99,12 +97,12 @@ export default function Register() {
           {success && (
             <div style={styles.successBanner}>
               <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '1px' }} />
-              <span>Account registered successfully! Redirecting to login…</span>
+              <span>Account created. Taking you to sign in…</span>
             </div>
           )}
 
           <div className="form-group">
-            <label className="form-label" htmlFor="register-email">Email Address</label>
+            <label className="form-label" htmlFor="register-email">Email</label>
             <input
               id="register-email"
               type="email"
@@ -151,8 +149,7 @@ export default function Register() {
             style={styles.submitBtn}
             disabled={loading || success}
           >
-            <UserPlus size={18} />
-            <span>{loading ? 'Filing your card…' : 'Register'}</span>
+            <span>{loading ? 'Creating your account…' : 'Register'}</span>
           </button>
         </form>
       )}

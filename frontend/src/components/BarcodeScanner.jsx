@@ -378,12 +378,12 @@ export default function BarcodeScanner({
         className="card"
       >
         <Camera size={44} style={styles.icon} />
-        <h3 style={styles.title}>Barcode Scanner</h3>
+        <h3 style={styles.title}>Ready to scan</h3>
         <p style={styles.desc}>
-          Position the book's linear barcode (ISBN-10 or ISBN-13) inside the target frame using your rear environment camera.
+          Point your camera at the barcode on the back of the book.
         </p>
         <button className="btn btn-primary" onClick={startScanner}>
-          Start Barcode Scanner
+          Start camera
         </button>
         
         {errorMessage && (
@@ -657,8 +657,6 @@ const styles = {
     fontFamily: 'var(--font-stamp)',
     fontSize: '0.69rem',
     fontWeight: 700,
-    letterSpacing: '0.18em',
-    textTransform: 'uppercase',
     color: 'rgba(255, 252, 245, 0.9)',
     textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)',
     whiteSpace: 'nowrap',
@@ -699,7 +697,6 @@ const styles = {
   barcodeChip: {
     fontFamily: 'var(--font-stamp), monospace',
     fontSize: '0.8rem',
-    letterSpacing: '0.1em',
     padding: '4px 10px',
     borderRadius: 'var(--radius-sm)',
     backgroundColor: 'rgba(255, 252, 245, 0.1)',

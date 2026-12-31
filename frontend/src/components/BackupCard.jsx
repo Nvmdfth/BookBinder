@@ -212,6 +212,7 @@ export default function BackupCard() {
 
         <label style={styles.label} htmlFor="restore-archive">Backup archive (.dump)</label>
         <input
+          className="form-input"
           id="restore-archive"
           type="file"
           accept=".dump"
@@ -223,6 +224,7 @@ export default function BackupCard() {
           Type {CONFIRM_PHRASE} to confirm
         </label>
         <input
+          className="form-input"
           id="restore-confirm"
           type="text"
           value={confirmText}
@@ -265,6 +267,7 @@ export default function BackupCard() {
 
         <label style={styles.label} htmlFor="token-name">Token name</label>
         <input
+          className="form-input"
           id="token-name"
           type="text"
           value={tokenName}
@@ -351,6 +354,8 @@ const styles = {
     flexDirection: 'column',
     gap: '20px',
     flex: '1 1 100%',
+    // A flex item will not shrink below its code blocks without this
+    minWidth: 0,
   },
   cardTitle: {
     display: 'flex',
@@ -360,12 +365,12 @@ const styles = {
     fontSize: 'var(--step-1)',
     fontWeight: 600,
   },
-  section: { display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' },
+  section: { width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' },
   sectionTitle: { fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-secondary)' },
   label: { fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 },
   help: { fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 },
   code: {
-    fontFamily: 'var(--font-stamp)',
+    fontFamily: 'var(--font-code)',
     fontSize: '0.75rem',
     backgroundColor: 'var(--bg-primary)',
     padding: '12px',
@@ -409,7 +414,7 @@ const styles = {
   },
   mintedWarning: { fontSize: '0.8rem', fontWeight: 600, color: 'var(--danger-text)' },
   mintedValue: {
-    fontFamily: 'var(--font-stamp)',
+    fontFamily: 'var(--font-code)',
     fontSize: '0.8rem',
     wordBreak: 'break-all',
     backgroundColor: 'var(--bg-primary)',
@@ -428,8 +433,6 @@ const styles = {
   endpointsTitle: {
     fontSize: '0.75rem',
     fontWeight: 700,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
     color: 'var(--text-muted)',
   },
   endpointLabel: {
