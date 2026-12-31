@@ -75,6 +75,11 @@ describe('Migrations are additive', () => {
     }
   });
 
+  it('leaves the theme of a new account unset, so it follows the device (Req 4.1.2)', () => {
+    expect(normalized).toMatch(/ADD COLUMN IF NOT EXISTS theme VARCHAR\(50\);/);
+    expect(normalized).toMatch(/ALTER COLUMN theme DROP DEFAULT/);
+  });
+
   it('never drops a column or table', () => {
     expect(normalized).not.toMatch(/DROP (TABLE|COLUMN)/i);
   });

@@ -87,7 +87,10 @@ ALTER TABLE books ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE user_books ADD COLUMN IF NOT EXISTS edits JSONB;
 
 -- 9. Migration: Add theme and palette columns to the users table safely
-ALTER TABLE users ADD COLUMN IF NOT EXISTS theme VARCHAR(50) DEFAULT 'dark';
+-- No theme means follow the device (PRD Req 4.1.2). Databases made before this
+-- saved 'dark' for every new account, so the default is taken off those too.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS theme VARCHAR(50);
+ALTER TABLE users ALTER COLUMN theme DROP DEFAULT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS palette VARCHAR(50) DEFAULT 'indigo';
 
 -- 10. Barcode Alias Table: maps a scanned non-ISBN barcode to a catalog book.
