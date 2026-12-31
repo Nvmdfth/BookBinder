@@ -14,6 +14,9 @@ import { X } from 'lucide-react';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Open dialogs, newest last. Only that one answers the keyboard, so Escape closes one at a time. */
+const openDialogs = [];
+
 export default function Modal({
   onClose,
   title,
@@ -48,7 +51,11 @@ export default function Modal({
     // Whatever had focus when the dialog opened gets it back on close
     const opener = document.activeElement;
 
+    const self = {};
+    openDialogs.push(self);
+
     const onKeyDown = (e) => {
+      if (openDialogs[openDialogs.length - 1] !== self) return;
       if (e.key === 'Escape') {
         if (!latest.current.busy) latest.current.onClose();
         return;
@@ -92,6 +99,7 @@ export default function Modal({
     document.body.style.overflow = 'hidden';
 
     return () => {
+      openDialogs.splice(openDialogs.indexOf(self), 1);
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
       if (opener instanceof HTMLElement) opener.focus();

@@ -9,15 +9,18 @@
 /**
  * Narrow a shelf to the volumes matching the active criteria.
  *
- * All three criteria compose — a location chip plus a text query plus a read
+ * The criteria compose — a location chip plus a text query plus a read
  * filter narrow together rather than the last one winning.
  */
-export function filterBooks(books, { query = '', readFilter = 'all', locationFilter = '' } = {}) {
+export function filterBooks(books, { query = '', readFilter = 'all', locationFilter = '', stateFilter = '', genreFilter = '' } = {}) {
   const needle = query.trim().toLowerCase();
 
   return (books || []).filter((b) => {
     if (readFilter === 'read' && !b.is_read) return false;
     if (readFilter === 'unread' && b.is_read) return false;
+
+    if (stateFilter && !STATES[stateFilter][1](b)) return false;
+    if (genreFilter && b.genre !== genreFilter) return false;
 
     // Exact, so "Oak Case, Row 1" does not also pull in "Oak Case, Row 2"
     if (locationFilter === NO_PLACE) {
@@ -25,7 +28,7 @@ export function filterBooks(books, { query = '', readFilter = 'all', locationFil
     } else if (locationFilter && (b.physical_location || '').trim() !== locationFilter) return false;
 
     if (!needle) return true;
-    return [b.title, b.author, b.publisher, b.physical_location, b.notes]
+    return [b.title, b.author, b.publisher, b.physical_location, b.notes, b.series, b.genre, b.borrower]
       .some((field) => field && field.toLowerCase().includes(needle));
   });
 }
@@ -37,6 +40,15 @@ export function sortBooks(books, mode) {
 
   if (mode === 'title') return list.sort(by((b) => b.title));
   if (mode === 'author') return list.sort(by((b) => b.author));
+  // Each series together in reading order, then everything that is not in one
+  if (mode === 'series') {
+    const place = (b) => Number.parseFloat(b.series_number) || Infinity;
+    return list.sort((a, b) =>
+      Number(!a.series) - Number(!b.series)
+      || (a.series || '').localeCompare(b.series || '')
+      || (place(a) === place(b) ? 0 : place(a) - place(b))
+      || (a.title || '').localeCompare(b.title || ''));
+  }
   if (mode === 'location') return list.sort(by((b) => b.physical_location));
 
   /*
@@ -53,6 +65,20 @@ export function sortBooks(books, mode) {
 
 /** Stands for "no location recorded" in locationFilter; no typed place can equal it. */
 export const NO_PLACE = '\0none';
+
+/** States worth a filter of their own, beyond read and unread. */
+const STATES = {
+  reading: ['Reading', (b) => b.reading_status === 'reading'],
+  want: ['Want to read', (b) => b.reading_status === 'want'],
+  lent: ['Lent out', (b) => Boolean(b.is_lent)],
+};
+
+/** Each state as [value, label, how many books are in it]. */
+export const statesOf = (books) =>
+  Object.entries(STATES).map(([value, [label, is]]) => [value, label, (books || []).filter(is).length]);
+
+export const genresOf = (books) =>
+  [...new Set((books || []).map((b) => b.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 export const hasPlace = (b) => Boolean((b.physical_location || '').trim());
 

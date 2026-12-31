@@ -4,19 +4,23 @@ import Ask from '../components/Ask';
 import BarcodeScanner from '../components/BarcodeScanner';
 import BookVolume from '../components/BookVolume';
 import LinkBox from '../components/LinkBox';
+import LoanCard from '../components/LoanCard';
 import Modal from '../components/Modal';
 import PageHeader, { Foil } from '../components/PageHeader';
 import PlaceField from '../components/PlaceField';
+import ReadingCard from '../components/ReadingCard';
 import SelectBar from '../components/SelectBar';
 import ShelfRail from '../components/ShelfRail';
 import { MiniShelf } from '../components/Spine';
 import Toast from '../components/Toast';
 import { api } from '../utils/api';
 import { ean13Path } from '../utils/barcode';
+import { isOverdue, today } from '../utils/day';
 import { seedOf } from '../utils/binding';
+import { NOT_LENT, giveBack, saveReading } from '../utils/reading';
 import { usePlaces } from '../utils/usePlaces';
 import { readSetting, writeSetting } from '../utils/storage';
-import { filterBooks, sortBooks, locationsOf, hasPlace, NO_PLACE } from '../utils/shelf';
+import { filterBooks, sortBooks, locationsOf, genresOf, statesOf, hasPlace, NO_PLACE } from '../utils/shelf';
 import {
   AlertTriangle, Check, ChevronRight, LayoutGrid, Library, Link2, List, LogOut, MapPin, MoreHorizontal,
   Pencil, Plus, ScanBarcode, Search, Share2, Trash2, X,
@@ -30,6 +34,7 @@ const SORTS = [
   { value: 'title', label: 'Title, A to Z' },
   { value: 'author', label: 'Author, A to Z' },
   { value: 'location', label: 'Location' },
+  { value: 'series', label: 'Series' },
 ];
 
 const VIEWS = [
@@ -47,6 +52,9 @@ const DETAIL_FIELDS = [
   ['publisher', 'Publisher', { maxLength: 255 }],
   ['publicationDate', 'Published', { maxLength: 100 }],
   ['pageCount', 'Pages', { type: 'number', min: 1 }],
+  ['series', 'Series', { maxLength: 255 }],
+  ['seriesNumber', 'Number in the series', { maxLength: 20 }],
+  ['genre', 'Genre', { maxLength: 100 }],
 ];
 
 /** A book's details as form values. The server's stand-ins for "not known" show as blank. */
@@ -58,13 +66,16 @@ const detailsOf = (b) => ({
   publisher: b.publisher === 'Unknown Publisher' ? '' : b.publisher || '',
   publicationDate: b.publication_date || '',
   pageCount: b.page_count ? String(b.page_count) : '',
+  series: b.series || '',
+  seriesNumber: b.series_number || '',
+  genre: b.genre || '',
 });
 
 /** The saved details to show, when the reply carries any. */
 const shownDetails = ({ book, isEdited }) => {
   if (!book) return {};
-  const { title, author, publisher, cover_image_url, page_count, publication_date, description } = book;
-  return { title, author, publisher, cover_image_url, page_count, publication_date, description, is_edited: isEdited };
+  const { title, author, publisher, cover_image_url, page_count, publication_date, description, series, series_number, genre } = book;
+  return { title, author, publisher, cover_image_url, page_count, publication_date, description, series, series_number, genre, is_edited: isEdited };
 };
 
 /** Books drawn at a time. More arrive as the end of the shelf comes into view. */
@@ -126,6 +137,8 @@ export default function BookshelfDetails() {
   const [readFilter, setReadFilter] = useState('all'); // 'all' | 'read' | 'unread'
   const [sortMode, setSortMode] = useState('recent');
   const [locationFilter, setLocationFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState(''); // '' | 'reading' | 'want' | 'lent'
+  const [genreFilter, setGenreFilter] = useState('');
 
   // The catalog card for one volume, opened from the cover grid
   const [viewingBook, setViewingBook] = useState(null);
@@ -256,28 +269,55 @@ export default function BookshelfDetails() {
     }
   };
 
-  const handleToggleReadStatus = async (b) => {
-    const nextReadState = !b.is_read;
+  const patchBook = (mappingId, patch) =>
+    setShelf((prev) => ({ ...prev, books: prev.books.map((b) => (b.mapping_id === mappingId ? { ...b, ...patch } : b)) }));
+
+  const changeReading = async (b, change, message) => {
     try {
-      const res = await fetch(`/api/books/mapping/${b.mapping_id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isRead: nextReadState }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update read status.');
-
-      // Update local state
-      setShelf((prev) => ({
-        ...prev,
-        books: prev.books.map((book) =>
-          book.mapping_id === b.mapping_id ? { ...book, is_read: data.mapping.is_read } : book
-        ),
-      }));
+      const saved = await saveReading(b.mapping_id, change);
+      patchBook(b.mapping_id, saved);
+      setScanMessage(message ? message(saved) : null);
     } catch (err) {
       setScanMessage({ type: 'error', text: err.message });
     }
+  };
+
+  /** One tap from the covers. The date is offered, not assumed: it may have been years ago. */
+  const handleToggleReadStatus = (b) => {
+    if (!b.is_read) {
+      changeReading(b, { status: 'read' }, (saved) => ({
+        type: 'success',
+        text: `Marked ${b.title} as read.`,
+        ...(!saved.finished_on && { action: ['Finished today', () => changeReading(b, { finishedOn: today() })] }),
+      }));
+    } else {
+      const { started_on: startedOn, finished_on: finishedOn } = b;
+      changeReading(b, { status: 'none' }, () => (startedOn || finishedOn
+        ? {
+          type: 'success',
+          text: `Marked ${b.title} as unread and cleared its dates.`,
+          onUndo: () => changeReading(b, { status: 'read', startedOn: startedOn || null, finishedOn: finishedOn || null }),
+        }
+        : null));
+    }
+  };
+
+  const handleReturned = (b) => {
+    patchBook(b.mapping_id, NOT_LENT);
+    const { is_lent, loan_id, borrower, lent_on, due_on } = b;
+    setScanMessage({
+      type: 'success',
+      text: `${b.title} is back from ${borrower}.`,
+      onUndo: async () => {
+        try {
+          await giveBack(loan_id, null);
+          patchBook(b.mapping_id, { is_lent, loan_id, borrower, lent_on, due_on });
+          setScanMessage(null);
+        } catch (err) {
+          setScanMessage({ type: 'error', text: err.message });
+        }
+      },
+    });
   };
 
   const fetchShelfDetails = async () => {
@@ -331,6 +371,8 @@ export default function BookshelfDetails() {
     setScanTray([]);
     setScanPlace('');
     setPicked(null);
+    setStateFilter('');
+    setGenreFilter('');
     setBulkForm(null);
     setViewingBook(null);
     setScanMessage(null);
@@ -740,7 +782,9 @@ export default function BookshelfDetails() {
 
   const handleBulkRead = () => {
     const isRead = !pickedBooks.every((b) => b.is_read);
-    applyBulk('read', { isRead }, patchPicked({ is_read: isRead }), ({ changed }) =>
+    applyBulk('read', { isRead, today: today() }, patchPicked({
+      is_read: isRead, reading_status: null, ...(!isRead && { started_on: null, finished_on: null }),
+    }), ({ changed }) =>
       `Marked ${countBooks(changed)} as ${isRead ? 'read' : 'unread'}.`);
   };
 
@@ -863,6 +907,9 @@ export default function BookshelfDetails() {
   // This shelf's own places first, then everywhere else in the library
   const places = useMemo(() => [...new Set([...locations, ...usedPlaces])], [locations, usedPlaces]);
 
+  const states = useMemo(() => statesOf(shelf?.books), [shelf]);
+  const genres = useMemo(() => genresOf(shelf?.books), [shelf]);
+
   const filteredBooks = useMemo(
     () =>
       sortBooks(
@@ -870,14 +917,16 @@ export default function BookshelfDetails() {
           query: bookSearchQuery,
           readFilter,
           locationFilter,
+          stateFilter,
+          genreFilter,
         }),
         sortMode
       ),
-    [shelf, bookSearchQuery, readFilter, locationFilter, sortMode]
+    [shelf, bookSearchQuery, readFilter, locationFilter, stateFilter, genreFilter, sortMode]
   );
 
   const [drawn, setDrawn] = useState(BATCH);
-  useEffect(() => setDrawn(BATCH), [id, bookSearchQuery, readFilter, locationFilter, sortMode, viewMode]);
+  useEffect(() => setDrawn(BATCH), [id, bookSearchQuery, readFilter, locationFilter, stateFilter, genreFilter, sortMode, viewMode]);
   const drawnBooks = filteredBooks.slice(0, drawn);
 
   /** Grid or list, remembered across shelves and sessions. */
@@ -890,6 +939,8 @@ export default function BookshelfDetails() {
     setBookSearchQuery('');
     setReadFilter('all');
     setLocationFilter('');
+    setStateFilter('');
+    setGenreFilter('');
   };
 
   const startEditing = (b) => {
@@ -930,6 +981,8 @@ export default function BookshelfDetails() {
   const moreBooks = drawn < filteredBooks.length && (
     <MoreBooks key={drawn} onMore={() => setDrawn((n) => n + BATCH)} />
   );
+  // A chip stays while it is chosen, even once nothing is left under it
+  const shownStates = states.filter(([value, , n]) => n > 0 || value === stateFilter);
   const allPlaced = locationFilter === NO_PLACE && placeless === 0;
   // Spines are too narrow to tick, so selecting shows covers instead
   const shownView = picked && viewMode === 'spines' ? 'grid' : viewMode;
@@ -968,6 +1021,14 @@ export default function BookshelfDetails() {
       {b.is_read ? 'Read' : 'Unread'}
     </button>
   );
+
+  const flag = (b) => {
+    if (b.is_lent) {
+      const late = isOverdue(b.due_on);
+      return <span className={late ? 'overdue' : 'flag'}>{late ? 'Overdue' : 'Lent out'}</span>;
+    }
+    return b.reading_status === 'reading' ? <span className="flag">Reading</span> : null;
+  };
 
   const cover = (b, showRead) => (
     <BookVolume
@@ -1261,6 +1322,32 @@ export default function BookshelfDetails() {
                 </div>
               </div>
 
+              {(shownStates.length > 0 || genres.length > 1) && (
+                <div className="chip-row" role="group" aria-label="Narrow it down">
+                  {shownStates.map(([value, label, n]) => (
+                    <button
+                      key={value}
+                      className={`chip${stateFilter === value ? ' chip-active' : ''}`}
+                      onClick={() => setStateFilter(stateFilter === value ? '' : value)}
+                      aria-pressed={stateFilter === value}
+                    >
+                      {label} ({n})
+                    </button>
+                  ))}
+                  {genres.length > 1 && (
+                    <select
+                      className={`chip${genreFilter ? ' chip-active' : ''}`}
+                      value={genreFilter}
+                      onChange={(e) => setGenreFilter(e.target.value)}
+                      aria-label="Genre"
+                    >
+                      <option value="">Any genre</option>
+                      {genres.map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  )}
+                </div>
+              )}
+
               {locations.length > 0 && (
                 <div className="chip-row" role="group" aria-label="Location">
                   {['', ...(!shelf.isWishlist && (placeless > 0 || locationFilter === NO_PLACE) ? [NO_PLACE] : []), ...locations].map((loc) => (
@@ -1321,6 +1408,7 @@ export default function BookshelfDetails() {
                     <span className="cover-caption-title">{b.title}</span>
                     <span>{b.author || 'Unknown author'}</span>
                     {b.physical_location && <span>{b.physical_location}</span>}
+                    {flag(b)}
                   </span>
                 </button>
                 {!picked && readToggle(b)}
@@ -1343,6 +1431,7 @@ export default function BookshelfDetails() {
                       <span className="cover-caption">
                         <span className="cover-caption-title">{b.title}</span>
                         <span>{b.author || 'Unknown author'}</span>
+                        {flag(b)}
                       </span>
                     </button>
                     {isCollaborator && !picked && (
@@ -1521,7 +1610,8 @@ export default function BookshelfDetails() {
           books={shelf.books}
           canEdit={isCollaborator}
           onClose={() => setViewingBook(null)}
-          onToggleRead={() => handleToggleReadStatus(viewing)}
+          onChange={(patch) => patchBook(viewing.mapping_id, patch)}
+          onBack={() => handleReturned(viewing)}
           onEdit={() => startEditing(viewing)}
           onRemove={() => handleRemoveBooks([viewing])}
         />
@@ -1539,7 +1629,7 @@ export default function BookshelfDetails() {
                 className="form-input"
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
-                placeholder="Who has it on loan, what you thought of it"
+                placeholder="What you thought of it"
                 disabled={actionLoading}
               />
             </div>
@@ -1729,7 +1819,7 @@ function Description({ text }) {
 }
 
 /** Everything about one copy: the cover, where it stands, and what it is. */
-function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemove }) {
+function BookSheet({ book, books, canEdit, onClose, onChange, onBack, onEdit, onRemove }) {
   const place = (book.physical_location || '').trim();
   const together = place ? books.filter((b) => (b.physical_location || '').trim() === place) : books;
   // Keep this book in the drawn stretch however long the shelf is
@@ -1737,6 +1827,7 @@ function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemo
   const bars = ean13Path(book.isbn);
 
   const facts = [
+    ['Genre', book.genre],
     ['Pages', book.page_count],
     ['Published', book.publication_date],
     // Stand-ins the server stores when it was told neither
@@ -1762,27 +1853,25 @@ function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemo
         <div>
           <h1 id="book-title">{book.title}</h1>
           <p className="text-muted" style={{ marginTop: 8, fontSize: '1.0625rem' }}>{book.author || 'Unknown author'}</p>
+          {book.series && (
+            <p className="text-muted" style={{ marginTop: 4 }}>
+              {book.series_number ? `Book ${book.series_number} in ${book.series}` : `Part of ${book.series}`}
+            </p>
+          )}
         </div>
+
+        <ReadingCard book={book} canEdit={canEdit} onSaved={onChange} />
 
         {canEdit ? (
           <div className="book-actions">
-            <button
-              type="button"
-              className={`btn ${book.is_read ? 'btn-secondary' : 'btn-primary'}`}
-              onClick={onToggleRead}
-              aria-pressed={Boolean(book.is_read)}
-            >
-              <Check size={20} aria-hidden="true" />
-              <span>{book.is_read ? 'Read' : 'Mark as read'}</span>
-            </button>
+            {!book.is_lent && <LoanCard book={book} canEdit onSaved={onChange} onBack={onBack} />}
             <button type="button" className="btn btn-secondary" onClick={onEdit}>
               <Pencil size={18} aria-hidden="true" />
               <span>Edit or move</span>
             </button>
           </div>
-        ) : (
-          <span className="stamp" style={{ alignSelf: 'flex-start' }}>{book.is_read ? 'Read' : 'Unread'}</span>
-        )}
+        ) : null}
+        {book.is_lent && <LoanCard book={book} canEdit={canEdit} onSaved={onChange} onBack={onBack} />}
 
         <div className="card book-where">
           <div className="book-where-head">

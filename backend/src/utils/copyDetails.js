@@ -30,6 +30,9 @@ const FIELDS = {
   coverImageUrl: ['cover_image_url', (v) => normalizeCoverUrl(text(2000)(v))],
   pageCount: ['page_count', pages],
   publicationDate: ['publication_date', text(100)],
+  series: ['series', text(255)],
+  seriesNumber: ['series_number', text(20)],
+  genre: ['genre', text(100)],
   description: ['description', (v) => cleanDescription(text(20000)(v))],
 };
 

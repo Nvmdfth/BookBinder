@@ -206,3 +206,30 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery JSONB DEFAULT '[]'::jsonb;
 
 INSERT INTO system_settings (key, value) VALUES ('backup_schedule', 'daily'), ('backup_error', '') ON CONFLICT (key) DO NOTHING;
+
+-- 17. Reading. "Finished" is is_read, as it always was; this adds the two states
+-- before it, when it happened, and what the reader thought. Like the read tick,
+-- it belongs to the copy.
+ALTER TABLE user_books ADD COLUMN IF NOT EXISTS reading_status VARCHAR(20) CHECK (reading_status IN ('want', 'reading'));
+ALTER TABLE user_books ADD COLUMN IF NOT EXISTS started_on DATE;
+ALTER TABLE user_books ADD COLUMN IF NOT EXISTS finished_on DATE;
+ALTER TABLE user_books ADD COLUMN IF NOT EXISTS rating SMALLINT CHECK (rating BETWEEN 1 AND 5);
+
+-- 18. Lending. A copy can be out to one person at a time.
+CREATE TABLE IF NOT EXISTS loans (
+    id SERIAL PRIMARY KEY,
+    user_book_id INTEGER NOT NULL REFERENCES user_books(id) ON DELETE CASCADE,
+    borrower VARCHAR(255) NOT NULL,
+    lent_on DATE NOT NULL,
+    due_on DATE,
+    returned_on DATE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_loans_one_open ON loans(user_book_id) WHERE returned_on IS NULL;
+
+-- 19. Series and genre, looked up in the background. details_checked_at marks a
+-- book as looked up, whether or not anything was found. See services/bookFacts.js.
+ALTER TABLE books ADD COLUMN IF NOT EXISTS series VARCHAR(255);
+ALTER TABLE books ADD COLUMN IF NOT EXISTS series_number VARCHAR(20);
+ALTER TABLE books ADD COLUMN IF NOT EXISTS genre VARCHAR(100);
+ALTER TABLE books ADD COLUMN IF NOT EXISTS details_checked_at TIMESTAMP WITH TIME ZONE;

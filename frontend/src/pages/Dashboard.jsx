@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Dices, MapPin, Plus, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, BarChart3, ChevronRight, Dices, MapPin, Plus, RefreshCw, Search } from 'lucide-react';
 import BookVolume from '../components/BookVolume';
 import PageHeader from '../components/PageHeader';
 import ShelfRail from '../components/ShelfRail';
 import { MiniShelf } from '../components/Spine';
 import Modal from '../components/Modal';
+import Toast from '../components/Toast';
 import LibrarySearchModal from '../components/LibrarySearchModal';
 import { clothFor, seedOf, spineSize } from '../utils/binding';
+import { api } from '../utils/api';
+import { isOverdue } from '../utils/day';
+import { dueNote, giveBack } from '../utils/reading';
 import { sortBooks } from '../utils/shelf';
 
 /** Most spines drawn on the library shelf; the rest live on their own shelves. */
@@ -55,6 +59,10 @@ export default function Dashboard() {
   const [error, setError] = useState(null);
   // Books per shelf id, filled in after the list so the page never waits on it
   const [booksByShelf, setBooksByShelf] = useState({});
+
+  // What is being read, and what is out on loan
+  const [current, setCurrent] = useState({ reading: [], loans: [] });
+  const [message, setMessage] = useState(null);
 
   // Create Modal Overlay State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -128,8 +136,26 @@ export default function Dashboard() {
     }
   };
 
+  const fetchCurrent = () =>
+    api('/api/copies/current')
+      .then(({ reading, loans }) => setCurrent({ reading: reading || [], loans: loans || [] }))
+      .catch((err) => console.warn('Loans and reading failed to load:', err));
+
+  const handleReturned = async (loan, day) => {
+    try {
+      await giveBack(loan.loan_id, day);
+      setMessage(day === null ? null : {
+        type: 'success', text: `${loan.title} is back from ${loan.borrower}.`, onUndo: () => handleReturned(loan, null),
+      });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    }
+    fetchCurrent();
+  };
+
   useEffect(() => {
     fetchShelves();
+    fetchCurrent();
     // Runs once: fetchShelves is recreated every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -182,6 +208,7 @@ export default function Dashboard() {
     return sortBooks(all, 'recent');
   }, [shelves, booksByShelf]);
 
+  const overdue = current.loans.filter((l) => isOverdue(l.due_on)).length;
   const openBook = (book) => navigate(`/bookshelves/${book.bookshelf_id}?book=${book.mapping_id}`);
 
   const shelfRow = (shelf) => (
@@ -221,6 +248,8 @@ export default function Dashboard() {
         {myBooks.length > 0 ? <ShelfRail books={myBooks.slice(0, RAIL_LIMIT)} onOpen={openBook} /> : null}
       </PageHeader>
 
+      <Toast message={message} onDismiss={(shown) => setMessage((now) => (now === shown ? null : now))} />
+
       <div className="page-body">
         {error && (
           <p className="error-shake" role="alert" style={{ display: 'flex', gap: 8, color: 'var(--danger-text)' }}>
@@ -244,6 +273,43 @@ export default function Dashboard() {
                   <Dices size={20} />
                   <span>Pick an unread book for me</span>
                 </button>
+                <Link to="/stats" className="btn btn-ghost btn-block" style={{ marginTop: 6 }}>
+                  <BarChart3 size={20} aria-hidden="true" />
+                  <span>Your reading by year</span>
+                </Link>
+
+                {current.reading.length > 0 && (
+                  <>
+                    <h2 style={{ marginTop: 26 }}>Reading now</h2>
+                    <div className="now-reading">
+                      {current.reading.map((b) => (
+                        <button key={b.mapping_id} type="button" className="cover-open" onClick={() => openBook(b)}>
+                          <BookVolume title={b.title} author={b.author} coverUrl={b.cover_image_url} seed={seedOf(b)} />
+                          <span className="cover-caption"><span className="cover-caption-title">{b.title}</span></span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {current.loans.length > 0 && (
+                  <>
+                    <div className="section-head" style={{ marginTop: 26 }}>
+                      <h2>Lent out</h2>
+                      {overdue > 0 && <span className="overdue">{overdue} overdue</span>}
+                    </div>
+                    {current.loans.map((l) => (
+                      <div key={l.loan_id} className="book-row">
+                        <button type="button" className="loan-open" onClick={() => openBook(l)}>
+                          <strong>{l.title}</strong>
+                          <span>{l.borrower}</span>
+                          <span className={isOverdue(l.due_on) ? 'overdue' : 'text-muted'}>{dueNote(l)}</span>
+                        </button>
+                        <button type="button" className="btn btn-secondary" onClick={() => handleReturned(l)} aria-label={`${l.title} is back`}>It&apos;s back</button>
+                      </div>
+                    ))}
+                  </>
+                )}
               </section>
             )}
 

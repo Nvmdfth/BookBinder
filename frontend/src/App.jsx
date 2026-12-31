@@ -15,6 +15,7 @@ import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import BookshelfDetails from './pages/BookshelfDetails';
 import ProfileSettings from './pages/ProfileSettings';
+import Stats from './pages/Stats';
 import AdminConsole from './pages/AdminConsole';
 
 /**
@@ -245,6 +246,8 @@ export default function App() {
                   </ProtectedRoute>
                 } 
               />
+
+              <Route path="/stats" element={<ProtectedRoute><Stats /></ProtectedRoute>} />
 
               <Route 
                 path="/profile" 

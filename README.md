@@ -10,6 +10,10 @@ BookBinder is an open-source, self-hosted, web-based home library management sys
 * **Scan without picking a shelf first.** The scan button lives in the app chrome. Each capture answers *do I already own this?* before asking where to file it, so you can stand in a bookshop and check.
 * **Shelves that map to real places.** Every copy records a physical location — which shelf, which box, which room — because the point is finding the book again.
 * **Wishlists**, marked per shelf, so wanted books live alongside owned ones without polluting the count.
+* **Reading**: want to read, reading or read, with dates and stars, and a page that adds up each year. Kept per copy, so people who can edit a shared shelf share one answer.
+* **Lending**: who has a book, when it is due, and what is overdue.
+* **Series and genre**, looked up in the background for books with an ISBN. Anything wrong can be corrected on your copy.
+* **On your phone, without a signal**: over https it installs like an app, and the last library it saw stays readable offline. Changes wait for a connection. Signing out clears it from the device.
 * **Sharing.** Shelves can be shared read-only or as a collaborator who can add and edit.
 * **Read tracking**, per copy rather than per title.
 * **Admin console** — account management, open-registration toggle, external lookup switches, catalog cache pruning, and database backup/restore.
@@ -99,13 +103,14 @@ BookBinder/
 ├── backend/
 │   ├── src/
 │   │   ├── db/            init.sql — schema, replayed idempotently on every boot
-│   │   ├── middleware/    cookie auth, bearer API tokens, share access
-│   │   ├── routes/        auth, users, bookshelves, books, shares, settings, admin backup
-│   │   ├── services/      pg_dump / pg_restore wrapper
+│   │   ├── middleware/    cookie auth, bearer API tokens, share access, activity log hook
+│   │   ├── routes/        one file per area: auth, shelves, books, loans, stats, backups…
+│   │   ├── services/      backups, email, activity log, series and genre lookup
 │   │   └── utils/         ISBN normalisation, session cookie, token minting
 │   ├── scripts/           reset-admin.js
 │   └── tests/             Jest + supertest
 ├── frontend/
+│   ├── public/            icons, manifest and sw.js (what is kept offline)
 │   └── src/
 │       ├── components/    Modal, BarcodeScanner, ScanModal, BookVolume, BackupCard, Layout
 │       ├── context/       AuthProvider, ThemeProvider

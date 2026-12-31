@@ -8,7 +8,7 @@
  * driven by the accession timestamp, and this pins that down.
  */
 import { describe, it, expect } from 'vitest';
-import { sortBooks, filterBooks } from '../utils/shelf';
+import { sortBooks, filterBooks, statesOf, genresOf } from '../utils/shelf';
 
 const BOOKS = [
   { mapping_id: 3, title: 'Piranesi', author: 'Clarke', physical_location: 'Bedside stack', is_read: true, mapping_created_at: '2026-03-01T09:00:00Z' },
@@ -89,5 +89,28 @@ describe('filterBooks', () => {
     });
 
     expect(titlesOf(result)).toEqual(['Anathem']);
+  });
+});
+
+describe('series, genre and reading state', () => {
+  const books = [
+    { title: 'Loose', genre: 'Horror', is_lent: true, borrower: 'Sam' },
+    { title: 'Ten', series: 'Disc', series_number: '10', reading_status: 'want' },
+    { title: 'Unnumbered', series: 'Disc', genre: 'Fantasy' },
+    { title: 'Two', series: 'Disc', series_number: '2', reading_status: 'reading' },
+    { title: 'Alone', series: 'Arc', series_number: '1' },
+  ];
+
+  it('keeps a series together, in number order, with the rest last', () => {
+    expect(titlesOf(sortBooks(books, 'series'))).toEqual(['Alone', 'Two', 'Ten', 'Unnumbered', 'Loose']);
+  });
+
+  it('narrows by state and genre, and finds a borrower by name', () => {
+    expect(titlesOf(filterBooks(books, { stateFilter: 'lent' }))).toEqual(['Loose']);
+    expect(titlesOf(filterBooks(books, { stateFilter: 'want' }))).toEqual(['Ten']);
+    expect(titlesOf(filterBooks(books, { genreFilter: 'Fantasy' }))).toEqual(['Unnumbered']);
+    expect(titlesOf(filterBooks(books, { query: 'sam' }))).toEqual(['Loose']);
+    expect(statesOf(books).map(([value, , n]) => [value, n])).toEqual([['reading', 1], ['want', 1], ['lent', 1]]);
+    expect(genresOf(books)).toEqual(['Fantasy', 'Horror']);
   });
 });

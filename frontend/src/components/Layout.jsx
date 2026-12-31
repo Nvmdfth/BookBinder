@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
 import { useTheme } from '../context/ThemeProvider';
+import { useOffline } from '../utils/offline';
 import ScanModal from './ScanModal';
 import Toast from './Toast';
 import {
-  Library, User, ShieldCheck, Sun, Moon, LogOut, UserCheck, AlertTriangle, ArrowLeft, ScanBarcode,
+  Library, User, ShieldCheck, Sun, Moon, LogOut, UserCheck, AlertTriangle, ArrowLeft, CloudOff, ScanBarcode,
 } from 'lucide-react';
 
 export default function Layout({ children }) {
   const { user, logout, isAdmin, isImpersonating, stopImpersonation } = useAuth();
   const { toggleTheme, isDark } = useTheme();
+  const offline = useOffline();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -99,6 +101,12 @@ export default function Layout({ children }) {
             <AlertTriangle size={18} style={{ flex: 'none' }} aria-hidden="true" />
             <span style={{ flex: '1 1 200px' }}>{user.backupWarning}</span>
             <Link to="/admin" className="btn btn-secondary">See backups</Link>
+          </div>
+        )}
+        {offline && (
+          <div className="impersonation" role="status">
+            <CloudOff size={18} style={{ flex: 'none' }} aria-hidden="true" />
+            <span style={{ flex: '1 1 200px' }}>No connection. These are the books saved on this device, and changes have to wait.</span>
           </div>
         )}
         <div className="app-content">{children}</div>

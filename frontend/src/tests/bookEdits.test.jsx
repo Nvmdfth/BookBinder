@@ -5,6 +5,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import BookshelfDetails from '../pages/BookshelfDetails';
+import { today } from '../utils/day';
 
 const DUNE = {
   mapping_id: 7, isbn: '9780441013593', title: 'Dune', author: 'Frank Herbert', publisher: 'Unknown Publisher',
@@ -17,11 +18,14 @@ beforeEach(() => {
   role = 'owner';
   vi.stubGlobal('fetch', vi.fn(async (url, options) => {
     if (options?.method === 'PUT') {
-      const { details, isRead } = JSON.parse(options.body);
+      const { details, status, finishedOn } = JSON.parse(options.body);
+      if (url.endsWith('/reading')) {
+        return { ok: true, json: async () => ({ is_read: status !== 'none', reading_status: null, finished_on: finishedOn || null }) };
+      }
       return {
         ok: true,
         json: async () => ({
-          mapping: { physical_location: 'Hall', notes: null, is_read: Boolean(isRead) },
+          mapping: { physical_location: 'Hall', notes: null, is_read: false },
           ...(details !== undefined && { book: { ...DUNE, title: details?.title || 'Original' }, isEdited: Boolean(details) }),
         }),
       };
@@ -81,7 +85,11 @@ describe('marking read from the covers', () => {
     open();
     await user.click(await screen.findByRole('button', { name: 'Read Dune' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Read Dune' })).toHaveAttribute('aria-pressed', 'true'));
-    expect(puts()).toEqual([{ isRead: true }]);
+    expect(puts()).toEqual([{ status: 'read', today: today() }]);
+
+    // Offered rather than assumed
+    await user.click(screen.getByRole('button', { name: 'Finished today' }));
+    await waitFor(() => expect(puts()[1]).toEqual({ finishedOn: today(), today: today() }));
   });
 
   it('is not offered to someone who can only look', async () => {

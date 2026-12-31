@@ -21,6 +21,7 @@ export default function Toast({ message, onDismiss, duration = 7000 }) {
   return (
     <div className="toast" role={message.type === 'error' ? 'alert' : 'status'}>
       <span>{message.text}</span>
+      {message.action && <button type="button" onClick={message.action[1]}>{message.action[0]}</button>}
       {message.onUndo && <button type="button" onClick={message.onUndo}>Undo</button>}
       <button type="button" onClick={() => onDismiss(message)} aria-label="Dismiss"><X size={18} /></button>
     </div>

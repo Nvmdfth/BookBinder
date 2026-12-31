@@ -1,6 +1,7 @@
 const { createApp } = require('./app');
 const { initDb } = require('./db/db');
 const { startBackups } = require('./services/backupStore');
+const { startFacts } = require('./services/bookFacts');
 
 const PORT = process.env.PORT || 5000;
 
@@ -18,6 +19,7 @@ async function startServer() {
     // 1. Initial migration checks & seeding
     await initDb();
     startBackups();
+    startFacts();
 
     // 2. Start Listener
     app.listen(PORT, '0.0.0.0', () => {

@@ -19,6 +19,7 @@ const { authenticateToken, requireAdmin } = require('../middleware/authMiddlewar
 const { verifyBookshelfAccess, requireCollaborator } = require('../middleware/shareMiddleware');
 const { cleanDescription, openLibraryDescription } = require('../utils/bookDescription');
 const { readDetails, editsFor, joinCopy, ownEdits, toJson } = require('../utils/copyDetails');
+const { lookUpSoon } = require('../services/bookFacts');
 const { cleanISBN, isValidISBN, isValidBarcode, upcCore } = require('../utils/isbn');
 
 const router = express.Router();
@@ -513,6 +514,7 @@ router.post('/scan/:isbn', async (req, res, next) => {
 
         // Sent only once the transaction has committed, so a commit failure
         // surfaces as a 500 rather than a success the database never kept.
+        lookUpSoon();
         return res.status(outcome.status).json(outcome.body);
 
       } catch (error) {
@@ -652,6 +654,7 @@ router.post('/manual', async (req, res) => {
 
         // Sent only once the transaction has committed, so a commit failure
         // surfaces as a 500 rather than a success the database never kept.
+        lookUpSoon();
         return res.status(outcome.status).json(outcome.body);
 
       } catch (error) {
@@ -809,7 +812,8 @@ router.put('/mapping/:mappingId', async (req, res) => {
           // 3. Update annotations, read status, and bookshelf assignments atomically
           const updatedMap = await query(
             `UPDATE user_books 
-             SET physical_location = $1, notes = $2, is_read = $3, bookshelf_id = $4, edits = $6
+             SET physical_location = $1, notes = $2, is_read = $3,
+                 reading_status = CASE WHEN $3 THEN NULL ELSE reading_status END, bookshelf_id = $4, edits = $6
              WHERE id = $5 
              RETURNING id, physical_location, notes, is_read, bookshelf_id, book_id`,
             [finalLoc, finalNotes, finalIsRead, finalBookshelfId, mappingId, toJson(finalEdits)]
@@ -1092,6 +1096,8 @@ router.get('/roulette', async (req, res) => {
        LEFT JOIN shelf_shares ss ON bs.id = ss.bookshelf_id AND ss.shared_with_user_id = $1
        WHERE (bs.user_id = $1 OR ss.shared_with_user_id = $1)
          AND (ub.is_read = FALSE OR ub.is_read IS NULL)
+         AND ub.reading_status IS DISTINCT FROM 'reading'
+         AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.user_book_id = ub.id AND l.returned_on IS NULL)
        ORDER BY RANDOM()
        LIMIT 1`,
       [userId]

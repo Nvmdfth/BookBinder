@@ -148,13 +148,19 @@ router.get('/:id', verifyBookshelfAccess, async (req, res) => {
     const booksRes = await query(
       `SELECT ub.id AS mapping_id, b.id AS book_id, b.isbn, b.title, b.author,
               b.publisher, b.cover_image_url, b.page_count, b.publication_date, b.description,
+              b.series, b.series_number, b.genre,
               ub.physical_location, ub.notes, ub.created_at AS mapping_created_at, ub.is_read,
-              ub.edits IS NOT NULL AS is_edited
+              ub.reading_status, ub.started_on::text, ub.finished_on::text, ub.rating,
+              ub.edits IS NOT NULL AS is_edited, l.id IS NOT NULL AS is_lent,
+              -- Who has it is for people who can edit the shelf
+              CASE WHEN $2 THEN l.id END AS loan_id, CASE WHEN $2 THEN l.borrower END AS borrower,
+              CASE WHEN $2 THEN l.lent_on::text END AS lent_on, CASE WHEN $2 THEN l.due_on::text END AS due_on
        FROM user_books ub
+       LEFT JOIN loans l ON l.user_book_id = ub.id AND l.returned_on IS NULL
        ${joinCopy()}
        WHERE ub.bookshelf_id = $1
        ORDER BY ub.created_at DESC`,
-      [bookshelfId]
+      [bookshelfId, userAccessRole !== 'view']
     );
 
     return res.json({

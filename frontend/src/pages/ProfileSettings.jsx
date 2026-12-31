@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import ImportBooks from '../components/ImportBooks';
+import InstallCard from '../components/InstallCard';
 import TwoStepCard from '../components/TwoStepCard';
 import { useAuth } from '../context/AuthProvider';
 import { useTheme } from '../context/ThemeProvider';
@@ -228,6 +229,7 @@ export default function ProfileSettings() {
         </div>
       </div>
 
+      <InstallCard />
       <TwoStepCard />
 
       {/* 🎨 Theme Selection & Aesthetic Personalization Card */}

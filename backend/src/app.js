@@ -10,6 +10,8 @@ const userRouter = require('./routes/userRouter');
 const bookshelfRouter = require('./routes/bookshelfRouter');
 const bookRouter = require('./routes/bookRouter');
 const copiesRouter = require('./routes/copiesRouter');
+const loanRouter = require('./routes/loanRouter');
+const statsRouter = require('./routes/statsRouter');
 const shareRouter = require('./routes/shareRouter');
 const inviteRouter = require('./routes/inviteRouter');
 const { router: passwordResetRouter } = require('./routes/passwordResetRouter');
@@ -83,6 +85,8 @@ function createApp() {
   app.use('/api/bookshelves', bookshelfRouter);
   app.use('/api/books', bookRouter);
   app.use('/api/copies', copiesRouter);
+  app.use('/api/loans', loanRouter);
+  app.use('/api/stats', statsRouter);
   app.use('/api/shares', shareRouter);
   app.use('/api/invites', inviteRouter);
   app.use('/api/settings', settingsRouter);
@@ -106,6 +110,8 @@ function createApp() {
     const staticPath = path.join(__dirname, '../../frontend/dist');
     console.log(`📦 Production static frontend path resolved: ${staticPath}`);
 
+    // Vite puts a hash in these names, so a changed file is a new one
+    app.use('/assets', express.static(path.join(staticPath, 'assets'), { immutable: true, maxAge: '1y' }));
     app.use(express.static(staticPath));
 
     // Wildcard mapping ensures React Router routes load correctly
