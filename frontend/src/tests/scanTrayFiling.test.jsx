@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
@@ -117,5 +117,23 @@ describe('Filing a scan tray into a shelf', () => {
 
     const crash = errorSpy.mock.calls.find((c) => String(c[0]).match(/error|exception/i));
     expect(crash, `render crashed: ${crash && crash[0]}`).toBeUndefined();
+  });
+
+  it('gives each book the place set when it was scanned', async () => {
+    const user = userEvent.setup();
+    renderShelf();
+    await user.click(await screen.findByRole('button', { name: /start barcode scanner/i }));
+    const place = screen.getByLabelText('Where are you putting them?');
+    await user.type(place, 'Row 1');
+    act(() => scannerProps.current.onConfirm({ ...SCANNED, isbn: '1' }));
+    await user.clear(place);
+    await user.type(place, 'Row 2');
+    act(() => scannerProps.current.onConfirm({ ...SCANNED, isbn: '2' }));
+    await user.click(await screen.findByRole('button', { name: /^File 2/ }));
+
+    await waitFor(() => {
+      const sent = fetch.mock.calls.filter(([u]) => String(u).includes('/scan/')).map(([, o]) => JSON.parse(o.body).physicalLocation);
+      expect(sent).toEqual(['Row 1', 'Row 2']);
+    });
   });
 });

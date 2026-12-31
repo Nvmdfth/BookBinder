@@ -1081,7 +1081,7 @@ select.form-input {
 .chip-wrap { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; margin-top: 10px; }
 
 .count-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.9375rem; color: var(--text-muted); }
-.sort { display: flex; align-items: center; gap: 4px; }
+.sort { display: flex; align-items: center; gap: 14px; }
 .sort select { min-height: 44px; border: 0; background: none; color: var(--text-primary); font-weight: 600; cursor: pointer; }
 .sort option { background: var(--bg-primary); }
 
@@ -1090,6 +1090,69 @@ select.form-input {
 .book-row { display: flex; align-items: center; gap: 12px; padding-block: 10px; border-bottom: 1px solid var(--rule); }
 .book-row .cover-open { flex-direction: row; align-items: center; flex: 1; min-width: 0; gap: 14px; }
 .book-row .volume { width: 46px; flex: none; }
+
+/* Controls on a cover sit in its bottom corner, clear of the title. The cover
+   is 2:3, so its foot is one and a half widths down. */
+.cover-cell { position: relative; container-type: inline-size; }
+
+/* Ticking several books at once */
+
+.pick-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--text-primary);
+  border-radius: 50%;
+  background: var(--bg-primary);
+  color: var(--on-pop);
+}
+
+.pick-mark-on { background: var(--pop); border-color: var(--pop); }
+.cover-grid .pick-mark { position: absolute; z-index: 3; top: calc(150cqw - 38px); right: 8px; }
+.cover-open[aria-pressed='true'] .volume { outline: 3px solid var(--pop); outline-offset: 3px; }
+
+.select-bar {
+  position: fixed;
+  z-index: 95;
+  inset: auto 0 0;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--bg-primary);
+  box-shadow: 0 0 0 1px var(--rule), var(--shadow-lg);
+}
+
+.select-bar-head { display: flex; align-items: center; gap: 14px; }
+.select-bar-head strong { flex: 1; }
+.select-bar-actions { display: flex; gap: 4px; margin-top: 6px; }
+
+.select-bar-actions button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.select-bar-actions button:hover:not(:disabled) { background: var(--bg-secondary); }
+.select-bar-actions button:last-child { color: var(--danger-text); }
+.select-bar button:disabled { opacity: 0.45; cursor: default; }
+
+/* The bar takes the place of the bottom navigation, and messages clear it */
+body:has(.select-bar) .app-bottom-tray { display: none; }
+body:has(.select-bar) .page-body { padding-bottom: 90px; }
+body:has(.select-bar) .toast { bottom: calc(148px + env(safe-area-inset-bottom)); }
 
 .read-tick {
   display: inline-flex;

@@ -4,7 +4,9 @@ import { AlertCircle, BookMarked, Check, Library, RefreshCw, Star, Trash2 } from
 import Modal from './Modal';
 import BarcodeScanner from './BarcodeScanner';
 import BookVolume from './BookVolume';
+import PlaceField from './PlaceField';
 import { useAuth } from '../context/AuthProvider';
+import { usePlaces } from '../utils/usePlaces';
 import { readJSON, writeJSON, removeSetting } from '../utils/storage';
 
 /**
@@ -66,6 +68,11 @@ export default function ScanModal({ onClose }) {
   const [manualTitle, setManualTitle] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
   const [chosenShelfId, setChosenShelfId] = useState('');
+
+  // Stamped on each book as it joins the tray, so changing it partway through a
+  // run moves on to the next row without touching the books already scanned.
+  const [place, setPlace] = useState('');
+  const places = usePlaces();
 
   useEffect(() => {
     let cancelled = false;
@@ -185,6 +192,7 @@ export default function ScanModal({ onClose }) {
         isbn: pending.isbn,
         shelfId: shelf.id,
         shelfName: shelf.name,
+        place: place.trim(),
       },
     ]);
 
@@ -209,6 +217,7 @@ export default function ScanModal({ onClose }) {
         barcode: pendingBarcode,
         shelfId: shelf.id,
         shelfName: shelf.name,
+        place: place.trim(),
       },
     ]);
 
@@ -238,12 +247,17 @@ export default function ScanModal({ onClose }) {
                   title: row.title,
                   author: row.author || null,
                   scannedBarcode: row.barcode || null,
+                  physicalLocation: row.place || null,
                 }),
               })
             : await fetch('/api/books/file', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ bookId: row.bookId, bookshelfId: row.shelfId }),
+                body: JSON.stringify({
+                  bookId: row.bookId,
+                  bookshelfId: row.shelfId,
+                  physicalLocation: row.place || null,
+                }),
               });
 
         const data = await res.json();
@@ -339,6 +353,16 @@ export default function ScanModal({ onClose }) {
           <span>{message.text}</span>
         </div>
       )}
+
+      <PlaceField
+        id="scan-place"
+        label="Where are you putting them?"
+        value={place}
+        onChange={setPlace}
+        places={places}
+        hint="Every book you scan gets this place until you change it."
+        disabled={filing}
+      />
 
       <div style={styles.stage}>
         <BarcodeScanner
@@ -516,6 +540,7 @@ export default function ScanModal({ onClose }) {
                   <div style={styles.trayTitle}>{row.title}</div>
                   <div style={styles.trayMeta}>
                     {row.author || 'Unknown author'} → {row.shelfName}
+                    {row.place ? `, ${row.place}` : ''}
                   </div>
                   {row.error && <div style={styles.trayError}>{row.error}</div>}
                 </div>

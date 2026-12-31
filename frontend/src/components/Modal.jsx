@@ -80,9 +80,11 @@ export default function Modal({
      * land on the close button, since it precedes the body in document order
      * and querySelector resolves a selector list by document order, not by the
      * order the selectors are written in. Nobody opens a form to focus Close.
+     * A dialog whose first field is not where to start marks the right control
+     * with data-autofocus.
      */
     const target =
-      bodyRef.current?.querySelector(FOCUSABLE) || panelRef.current?.querySelector(FOCUSABLE);
+      bodyRef.current?.querySelector('[data-autofocus]') || bodyRef.current?.querySelector(FOCUSABLE) || panelRef.current?.querySelector(FOCUSABLE);
     target?.focus();
 
     // The page behind must not scroll under an open dialog

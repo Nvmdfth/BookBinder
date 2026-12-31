@@ -382,7 +382,7 @@ export default function BarcodeScanner({
         <p style={styles.desc}>
           Point your camera at the barcode on the back of the book.
         </p>
-        <button className="btn btn-primary" onClick={startScanner}>
+        <button className="btn btn-primary" onClick={startScanner} data-autofocus>
           Start camera
         </button>
         

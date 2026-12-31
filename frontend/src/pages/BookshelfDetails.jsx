@@ -4,13 +4,16 @@ import BarcodeScanner from '../components/BarcodeScanner';
 import BookVolume from '../components/BookVolume';
 import Modal from '../components/Modal';
 import PageHeader, { Foil } from '../components/PageHeader';
+import PlaceField from '../components/PlaceField';
+import SelectBar from '../components/SelectBar';
 import ShelfRail from '../components/ShelfRail';
 import { MiniShelf } from '../components/Spine';
 import Toast from '../components/Toast';
 import { ean13Path } from '../utils/barcode';
 import { seedOf } from '../utils/binding';
+import { usePlaces } from '../utils/usePlaces';
 import { readSetting, writeSetting } from '../utils/storage';
-import { filterBooks, sortBooks, locationsOf } from '../utils/shelf';
+import { filterBooks, sortBooks, locationsOf, hasPlace, NO_PLACE } from '../utils/shelf';
 import {
   AlertTriangle, Check, ChevronRight, LayoutGrid, Library, List, MapPin, MoreHorizontal,
   Pencil, Plus, ScanBarcode, Search, Share2, Trash2, X,
@@ -39,8 +42,23 @@ const UNDO_MS = 7000;
 
 const countBooks = (n) => `${n.toLocaleString()} ${n === 1 ? 'book' : 'books'}`;
 
-const removeMapping = (mappingId, options) =>
-  fetch(`/api/books/mapping/${mappingId}/delete`, { method: 'POST', ...options });
+/** One change to many books. The server applies all of it or none. */
+const changeBooks = async (books, action, value = {}, options = {}) => {
+  const res = await fetch('/api/copies/bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, mappingIds: books.map((b) => b.mapping_id), ...value }),
+    ...options,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Could not change those books.');
+  return data;
+};
+
+const removeMappings = (books, options) =>
+  books.length === 1
+    ? fetch(`/api/books/mapping/${books[0].mapping_id}/delete`, { method: 'POST', ...options })
+    : changeBooks(books, 'remove', {}, options).then(() => ({ ok: true }));
 
 export default function BookshelfDetails() {
   const { id } = useParams();
@@ -75,6 +93,16 @@ export default function BookshelfDetails() {
 
   // The catalog card for one volume, opened from the cover grid
   const [viewingBook, setViewingBook] = useState(null);
+
+  // Ticking several books at once. null when not selecting, else a Set of mapping ids
+  const [picked, setPicked] = useState(null);
+  const [bulkForm, setBulkForm] = useState(null); // 'place' | 'move'
+  const [bulkPlace, setBulkPlace] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  // Given to every book scanned until it is changed
+  const [scanPlace, setScanPlace] = useState('');
+  const usedPlaces = usePlaces();
 
   // Volumes confirmed during the current scanning run, not yet filed
   const [scanTray, setScanTray] = useState([]);
@@ -263,6 +291,9 @@ export default function BookshelfDetails() {
     // to one shelf has to be cleared by hand. A tray left over from shelf A
     // would otherwise offer to file A's volumes into B.
     setScanTray([]);
+    setScanPlace('');
+    setPicked(null);
+    setBulkForm(null);
     setViewingBook(null);
     setScanMessage(null);
     // fetchShelfDetails/fetchWriteableShelves are recreated every render; this
@@ -315,7 +346,7 @@ export default function BookshelfDetails() {
     setManualPages('');
     setManualPubDate('');
     setManualDescription('');
-    setManualLocation('');
+    setManualLocation(scanPlace);
     setManualNotes('');
     setActiveTab('manual');
   };
@@ -330,7 +361,7 @@ export default function BookshelfDetails() {
     openManualForm({ barcode });
   };
 
-  const handleScanSuccess = async (isbn) => {
+  const handleScanSuccess = async (isbn, place = scanPlace) => {
     setScanMessage(null);
     try {
       const res = await fetch(`/api/books/scan/${isbn}`, {
@@ -338,7 +369,7 @@ export default function BookshelfDetails() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bookshelfId: id,
-          physicalLocation: '',
+          physicalLocation: place,
           notes: '',
         }),
       });
@@ -414,7 +445,7 @@ export default function BookshelfDetails() {
       // Only a real ISBN identifies a duplicate. Keying on a missing one would
       // silently collapse two different lookups into a single tray row.
       if (book.isbn && prev.some((t) => t.isbn === book.isbn)) return prev;
-      return [...prev, { ...book, trayId: `${book.isbn || 'no-isbn'}-${Date.now()}` }];
+      return [...prev, { ...book, place: scanPlace.trim(), trayId: `${book.isbn || 'no-isbn'}-${Date.now()}` }];
     });
   };
 
@@ -424,7 +455,7 @@ export default function BookshelfDetails() {
     try {
       const filed = [];
       for (const book of scanTray) {
-        const outcome = await handleScanSuccess(book.isbn);
+        const outcome = await handleScanSuccess(book.isbn, book.place);
         if (outcome !== 'filed') {
           // A lookup that fell back to the manual form, or an outright failure,
           // takes over the screen. Keep the rest of the run in the tray.
@@ -576,29 +607,35 @@ export default function BookshelfDetails() {
     pendingRemoval.current = null;
     clearTimeout(pending.timer);
     try {
-      const res = await removeMapping(pending.book.mapping_id, options);
-      if (!res.ok) throw new Error(`Could not remove ${pending.book.title}. It is still on the shelf.`);
-    } catch (err) {
+      const res = await removeMappings(pending.books, options);
+      if (!res.ok) throw new Error('refused');
+    } catch {
       pending.restore();
-      setScanMessage({ type: 'error', text: err.message });
+      setScanMessage({
+        type: 'error',
+        text: pending.books.length === 1
+          ? `Could not remove ${pending.books[0].title}. It is still on the shelf.`
+          : `Could not remove those ${pending.books.length} books. They are still on the shelf.`,
+      });
     }
   };
 
-  const handleRemoveBook = (book) => {
+  const handleRemoveBooks = (books) => {
     commitRemoval();
 
     const shelfId = shelf.id;
     const restore = () =>
-      setShelf((prev) => (prev?.id === shelfId ? { ...prev, books: [book, ...prev.books] } : prev));
+      setShelf((prev) => (prev?.id === shelfId ? { ...prev, books: [...books, ...prev.books] } : prev));
 
     setViewingBook(null);
-    setShelf((prev) => ({ ...prev, books: prev.books.filter((b) => b.mapping_id !== book.mapping_id) }));
-    pendingRemoval.current = { book, restore, timer: setTimeout(commitRemoval, UNDO_MS) };
+    const gone = new Set(books.map((b) => b.mapping_id));
+    setShelf((prev) => ({ ...prev, books: prev.books.filter((b) => !gone.has(b.mapping_id)) }));
+    pendingRemoval.current = { books, restore, timer: setTimeout(commitRemoval, UNDO_MS) };
     setScanMessage({
       type: 'success',
-      text: `Removed ${book.title}.`,
+      text: `Removed ${books.length === 1 ? books[0].title : countBooks(books.length)}.`,
       onUndo: () => {
-        if (pendingRemoval.current?.book !== book) return;
+        if (pendingRemoval.current?.books !== books) return;
         clearTimeout(pendingRemoval.current.timer);
         pendingRemoval.current = null;
         restore();
@@ -615,6 +652,62 @@ export default function BookshelfDetails() {
       flush();
     };
   }, [id]);
+
+  const togglePick = (b) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(b.mapping_id)) next.add(b.mapping_id);
+      return next;
+    });
+
+  const pickedBooks = picked ? (shelf?.books || []).filter((b) => picked.has(b.mapping_id)) : [];
+
+  /**
+   * Change every ticked book, then clear the ticks but stay in selection: the
+   * next row of the bookcase is usually next.
+   */
+  const applyBulk = async (action, value, update, message) => {
+    setBulkBusy(true);
+    try {
+      const data = await changeBooks(pickedBooks, action, value);
+      const ids = new Set(pickedBooks.map((b) => b.mapping_id));
+      setShelf((prev) => ({ ...prev, books: update(prev.books, ids, data) }));
+      setScanMessage({ type: 'success', text: message(data) });
+      setPicked(new Set());
+      setBulkForm(null);
+    } catch (err) {
+      setBulkForm(null);
+      setScanMessage({ type: 'error', text: err.message });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const patchPicked = (patch) => (books, ids) => books.map((b) => (ids.has(b.mapping_id) ? { ...b, ...patch } : b));
+
+  const handleBulkPlace = (e) => {
+    e.preventDefault();
+    const place = bulkPlace.trim();
+    applyBulk('place', { place }, patchPicked({ physical_location: place || null }), ({ changed }) =>
+      place ? `${countBooks(changed)} now in ${place}.` : `Cleared the place on ${countBooks(changed)}.`);
+  };
+
+  const handleBulkRead = () => {
+    const isRead = !pickedBooks.every((b) => b.is_read);
+    applyBulk('read', { isRead }, patchPicked({ is_read: isRead }), ({ changed }) =>
+      `Marked ${countBooks(changed)} as ${isRead ? 'read' : 'unread'}.`);
+  };
+
+  const handleBulkMove = (target) => {
+    const asked = pickedBooks.length;
+    applyBulk(
+      'move',
+      { bookshelfId: target.id },
+      (books, ids, { movedIds }) => books.filter((b) => !movedIds.includes(b.mapping_id)),
+      ({ changed }) =>
+        `Moved ${countBooks(changed)} to ${target.name}.${changed < asked ? ` ${asked - changed} already there, so left here.` : ''}`
+    );
+  };
 
   const handleSaveShelf = async (e) => {
     e.preventDefault();
@@ -700,6 +793,9 @@ export default function BookshelfDetails() {
    * "Oak Case, Row 2" is the query someone standing in the room actually has.
    */
   const locations = useMemo(() => locationsOf(shelf?.books), [shelf]);
+  const placeless = useMemo(() => (shelf?.books || []).filter((b) => !hasPlace(b)).length, [shelf]);
+  // This shelf's own places first, then everywhere else in the library
+  const places = useMemo(() => [...new Set([...locations, ...usedPlaces])], [locations, usedPlaces]);
 
   const filteredBooks = useMemo(
     () =>
@@ -760,6 +856,9 @@ export default function BookshelfDetails() {
 
   const isCollaborator = shelf.accessRole === 'owner' || shelf.accessRole === 'collaborator';
   const isList = activeTab === 'list';
+  const allPlaced = locationFilter === NO_PLACE && placeless === 0;
+  // Spines are too narrow to tick, so selecting shows covers instead
+  const shownView = picked && viewMode === 'spines' ? 'grid' : viewMode;
   const viewing = viewingBook === null ? null : shelf.books.find((b) => b.mapping_id === viewingBook);
 
   const subtitle = [
@@ -781,24 +880,6 @@ export default function BookshelfDetails() {
       />
     </div>
   );
-
-  /** Places already in use on this shelf, one tap each. */
-  const locationPicks = (value, setValue) =>
-    locations.length > 0 && (
-      <div className="chip-row chip-wrap" style={{ marginTop: -8, marginBottom: 18 }}>
-        {locations.slice(0, 6).map((loc) => (
-          <button
-            key={loc}
-            type="button"
-            className={`chip${value === loc ? ' chip-active' : ''}`}
-            aria-pressed={value === loc}
-            onClick={() => setValue(loc)}
-          >
-            {loc}
-          </button>
-        ))}
-      </div>
-    );
 
   const readToggle = (b) => (
     <button
@@ -916,6 +997,15 @@ export default function BookshelfDetails() {
             <p className="text-muted" style={{ margin: '6px 0 18px' }}>
               Scan as many books as you like, then add them all at once.
             </p>
+            <PlaceField
+              id="scan-place"
+              label="Where are you putting them?"
+              value={scanPlace}
+              onChange={setScanPlace}
+              places={places}
+              hint="Every book you scan gets this place until you change it."
+              disabled={filingTray}
+            />
             <BarcodeScanner
               onScanSuccess={handleScanSuccess}
               onConfirm={handleScanConfirm}
@@ -932,6 +1022,7 @@ export default function BookshelfDetails() {
                       <span className="cover-caption">
                         <span className="cover-caption-title">{t.title}</span>
                         <span>{t.author || 'Unknown author'}</span>
+                        {t.place && <span>{t.place}</span>}
                       </span>
                     </span>
                     <button
@@ -975,8 +1066,7 @@ export default function BookshelfDetails() {
 
             {textField('manual-title', 'Title', manualTitle, setManualTitle, { required: true })}
             {textField('manual-author', 'Author', manualAuthor, setManualAuthor)}
-            {textField('manual-location', 'Where it lives', manualLocation, setManualLocation, { placeholder: 'Oak case, row 2' })}
-            {locationPicks(manualLocation, setManualLocation)}
+            <PlaceField id="manual-location" value={manualLocation} onChange={setManualLocation} places={places} disabled={actionLoading} />
             <div style={styles.formRow}>
               {textField('manual-isbn', 'ISBN', manualIsbn, setManualIsbn, { inputMode: 'numeric' })}
               {textField('manual-pages', 'Pages', manualPages, setManualPages, { type: 'number', min: 1 })}
@@ -1099,14 +1189,14 @@ export default function BookshelfDetails() {
 
               {locations.length > 0 && (
                 <div className="chip-row" role="group" aria-label="Location">
-                  {['', ...locations].map((loc) => (
+                  {['', ...(!shelf.isWishlist && (placeless > 0 || locationFilter === NO_PLACE) ? [NO_PLACE] : []), ...locations].map((loc) => (
                     <button
                       key={loc}
                       className={`chip${locationFilter === loc ? ' chip-active' : ''}`}
                       onClick={() => setLocationFilter(loc)}
                       aria-pressed={locationFilter === loc}
                     >
-                      {loc || 'Everywhere'}
+                      {loc === NO_PLACE ? `No place yet (${placeless})` : loc || 'Everywhere'}
                     </button>
                   ))}
                 </div>
@@ -1119,6 +1209,9 @@ export default function BookshelfDetails() {
                     : `${filteredBooks.length} of ${countBooks(shelf.books.length)}`}
                 </span>
                 <span className="sort">
+                  {isCollaborator && !picked && (
+                    <button type="button" className="text-btn" onClick={() => setPicked(new Set())}>Select</button>
+                  )}
                   <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} aria-label="Sort order">
                     {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
@@ -1128,21 +1221,27 @@ export default function BookshelfDetails() {
 
             {filteredBooks.length === 0 && (
               <div className="empty">
-                <h2>No books match</h2>
-                <p>Nothing on this shelf fits those filters.</p>
-                <button className="btn btn-secondary" onClick={clearCriteria}>Clear filters</button>
+                <h2>{allPlaced ? 'Every book has a place' : 'No books match'}</h2>
+                <p>{allPlaced ? 'Nothing left to sort out on this shelf.' : 'Nothing on this shelf fits those filters.'}</p>
+                <button className="btn btn-secondary" onClick={clearCriteria}>{allPlaced ? 'Show all books' : 'Clear filters'}</button>
               </div>
             )}
 
-            {filteredBooks.length > 0 && viewMode === 'spines' && (
+            {filteredBooks.length > 0 && shownView === 'spines' && (
               <div className="cloth cloth-strip">
                 <ShelfRail books={filteredBooks} onOpen={(b) => setViewingBook(b.mapping_id)} />
               </div>
             )}
 
-            {filteredBooks.length > 0 && viewMode === 'list' && filteredBooks.map((b) => (
+            {filteredBooks.length > 0 && shownView === 'list' && filteredBooks.map((b) => (
               <div key={b.mapping_id} className="book-row">
-                <button type="button" className="cover-open" onClick={() => setViewingBook(b.mapping_id)}>
+                <button
+                  type="button"
+                  className="cover-open"
+                  onClick={() => (picked ? togglePick(b) : setViewingBook(b.mapping_id))}
+                  aria-pressed={picked ? picked.has(b.mapping_id) : undefined}
+                >
+                  {picked && <PickMark on={picked.has(b.mapping_id)} />}
                   {cover(b)}
                   <span className="cover-caption">
                     <span className="cover-caption-title">{b.title}</span>
@@ -1150,32 +1249,82 @@ export default function BookshelfDetails() {
                     {b.physical_location && <span>{b.physical_location}</span>}
                   </span>
                 </button>
-                {readToggle(b)}
+                {!picked && readToggle(b)}
               </div>
             ))}
 
-            {filteredBooks.length > 0 && viewMode !== 'spines' && viewMode !== 'list' && (
+            {filteredBooks.length > 0 && shownView !== 'spines' && shownView !== 'list' && (
               <div className="cover-grid">
                 {filteredBooks.map((b) => (
-                  <button
-                    key={b.mapping_id}
-                    type="button"
-                    className="cover-open"
-                    onClick={() => setViewingBook(b.mapping_id)}
-                    aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}${b.is_read ? ', read' : ''}`}
-                  >
-                    {cover(b, true)}
-                    <span className="cover-caption">
-                      <span className="cover-caption-title">{b.title}</span>
-                      <span>{b.author || 'Unknown author'}</span>
-                    </span>
-                  </button>
+                  <div key={b.mapping_id} className="cover-cell">
+                    <button
+                      type="button"
+                      className="cover-open"
+                      onClick={() => (picked ? togglePick(b) : setViewingBook(b.mapping_id))}
+                      aria-pressed={picked ? picked.has(b.mapping_id) : undefined}
+                      aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}${b.is_read ? ', read' : ''}`}
+                    >
+                      {picked && <PickMark on={picked.has(b.mapping_id)} />}
+                      {cover(b, true)}
+                      <span className="cover-caption">
+                        <span className="cover-caption-title">{b.title}</span>
+                        <span>{b.author || 'Unknown author'}</span>
+                      </span>
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
           </>
         )}
       </div>
+
+      {isList && picked && (
+        <SelectBar
+          count={pickedBooks.length}
+          total={filteredBooks.length}
+          allRead={pickedBooks.length > 0 && pickedBooks.every((b) => b.is_read)}
+          canMove={writeableShelves.length > 0}
+          busy={bulkBusy}
+          onAll={() => setPicked(new Set(filteredBooks.map((b) => b.mapping_id)))}
+          onNone={() => setPicked(new Set())}
+          onPlace={() => { setBulkPlace(''); setBulkForm('place'); }}
+          onRead={handleBulkRead}
+          onMove={() => setBulkForm('move')}
+          onRemove={() => { handleRemoveBooks(pickedBooks); setPicked(new Set()); }}
+          onDone={() => setPicked(null)}
+        />
+      )}
+
+      {bulkForm === 'place' && (
+        <Modal onClose={() => setBulkForm(null)} title={`Where do ${pickedBooks.length === 1 ? 'you keep it' : `these ${pickedBooks.length} go`}?`} busy={bulkBusy}>
+          <form onSubmit={handleBulkPlace}>
+            <PlaceField id="bulk-place" label="Place" value={bulkPlace} onChange={setBulkPlace} places={places} disabled={bulkBusy} />
+            {pickedBooks.some(hasPlace) && (
+              <p className="text-muted" style={{ marginBottom: 18 }}>
+                {countBooks(pickedBooks.filter(hasPlace).length)} already {pickedBooks.filter(hasPlace).length === 1 ? 'has' : 'have'} a place. This replaces it.
+              </p>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setBulkForm(null)} disabled={bulkBusy}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={bulkBusy || (!bulkPlace.trim() && !pickedBooks.some(hasPlace))}>
+                {bulkBusy ? 'Saving…' : bulkPlace.trim() || !pickedBooks.some(hasPlace) ? 'Set place' : 'Clear place'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {bulkForm === 'move' && (
+        <Modal onClose={() => setBulkForm(null)} title={`Move ${countBooks(pickedBooks.length)} to`} width="440px" busy={bulkBusy}>
+          {writeableShelves.map((w) => (
+            <button key={w.id} type="button" className="menu-row" onClick={() => handleBulkMove(w)} disabled={bulkBusy}>
+              <span>{w.name}</span>
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          ))}
+        </Modal>
+      )}
 
       {openMenu === 'add' && (
         <Modal onClose={() => setOpenMenu(null)} title="Add books" width="440px">
@@ -1273,7 +1422,7 @@ export default function BookshelfDetails() {
           onClose={() => setViewingBook(null)}
           onToggleRead={() => handleToggleReadStatus(viewing)}
           onEdit={() => startEditing(viewing)}
-          onRemove={() => handleRemoveBook(viewing)}
+          onRemove={() => handleRemoveBooks([viewing])}
         />
       )}
 
@@ -1281,8 +1430,7 @@ export default function BookshelfDetails() {
         <Modal onClose={() => setEditingMapping(null)} title="Edit book" busy={actionLoading}>
           <form onSubmit={handleUpdateAnnotations}>
             <p className="text-muted" style={{ marginBottom: 18 }}>{editingMapping.title}</p>
-            {textField('edit-location', 'Where it lives', editLocation, setEditLocation, { placeholder: 'Oak case, row 2' })}
-            {locationPicks(editLocation, setEditLocation)}
+            <PlaceField id="edit-location" value={editLocation} onChange={setEditLocation} places={places} disabled={actionLoading} />
             <div className="form-group">
               <label className="form-label" htmlFor="edit-notes">Notes</label>
               <textarea
@@ -1386,6 +1534,11 @@ export default function BookshelfDetails() {
       )}
     </div>
   );
+}
+
+/** The tick on a book while several are being chosen. */
+function PickMark({ on }) {
+  return <span className={`pick-mark${on ? ' pick-mark-on' : ''}`} aria-hidden="true">{on && <Check size={18} />}</span>;
 }
 
 /** Longer than this and a description opens folded, so the facts stay in reach. */

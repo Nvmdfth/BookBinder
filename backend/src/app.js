@@ -9,6 +9,7 @@ const authRouter = require('./routes/authRouter');
 const userRouter = require('./routes/userRouter');
 const bookshelfRouter = require('./routes/bookshelfRouter');
 const bookRouter = require('./routes/bookRouter');
+const copiesRouter = require('./routes/copiesRouter');
 const shareRouter = require('./routes/shareRouter');
 const settingsRouter = require('./routes/settingsRouter');
 const { createAuthLimiter, createAdminLimiter } = require('./middleware/rateLimit');
@@ -74,6 +75,7 @@ function createApp() {
   app.use('/api/users', userRouter);
   app.use('/api/bookshelves', bookshelfRouter);
   app.use('/api/books', bookRouter);
+  app.use('/api/copies', copiesRouter);
   app.use('/api/shares', shareRouter);
   app.use('/api/settings', settingsRouter);
   // Mounted ahead of the less-specific /api/admin router so this more

@@ -285,7 +285,7 @@ describe('ScanModal', () => {
 
       await screen.findByText('Filed 1 book.');
       const call = fetchSpy.mock.calls.find(([url]) => String(url).includes('/api/books/file'));
-      expect(JSON.parse(call[1].body)).toEqual({ bookId: 42, bookshelfId: 1 });
+      expect(JSON.parse(call[1].body)).toEqual({ bookId: 42, bookshelfId: 1, physicalLocation: null });
     });
 
     it('keeps a failed row in the tray, carrying its reason', async () => {
@@ -376,6 +376,7 @@ describe('ScanModal', () => {
         title: 'Mucho Mojo',
         author: 'Joe R. Lansdale',
         scannedBarcode: '070993005993',
+        physicalLocation: null,
       });
     });
   });

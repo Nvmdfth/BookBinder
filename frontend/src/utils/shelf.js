@@ -20,7 +20,9 @@ export function filterBooks(books, { query = '', readFilter = 'all', locationFil
     if (readFilter === 'unread' && b.is_read) return false;
 
     // Exact, so "Oak Case, Row 1" does not also pull in "Oak Case, Row 2"
-    if (locationFilter && (b.physical_location || '').trim() !== locationFilter) return false;
+    if (locationFilter === NO_PLACE) {
+      if (hasPlace(b)) return false;
+    } else if (locationFilter && (b.physical_location || '').trim() !== locationFilter) return false;
 
     if (!needle) return true;
     return [b.title, b.author, b.publisher, b.physical_location, b.notes]
@@ -48,6 +50,11 @@ export function sortBooks(books, mode) {
   const at = (b) => (b.mapping_created_at ? new Date(b.mapping_created_at).getTime() : -Infinity);
   return list.sort((a, b) => at(b) - at(a));
 }
+
+/** Stands for "no location recorded" in locationFilter; no typed place can equal it. */
+export const NO_PLACE = '\0none';
+
+export const hasPlace = (b) => Boolean((b.physical_location || '').trim());
 
 /** The distinct physical locations on a shelf, offered as filter chips. */
 export function locationsOf(books) {
