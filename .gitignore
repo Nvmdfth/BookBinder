@@ -54,3 +54,9 @@ docker-compose.override.yml
 
 # Backups the app writes: they hold everyone's account data
 backups/
+
+# Settings for AI coding tools stay on the machine they are used on
+/.agents/
+/.claude/
+/.antigravityignore
+/skills/
