@@ -17,6 +17,7 @@ const lockShelfMapping = (tx, bookshelfId, bookId) =>
 const { normalizeCoverUrl } = require('../utils/coverUrl');
 const { authenticateToken } = require('../middleware/authMiddleware');
 const { verifyBookshelfAccess, requireCollaborator } = require('../middleware/shareMiddleware');
+const { cleanDescription, openLibraryDescription } = require('../utils/bookDescription');
 const { cleanISBN, isValidISBN, isValidBarcode, upcCore } = require('../utils/isbn');
 
 const router = express.Router();
@@ -154,6 +155,7 @@ async function queryExternalISBN(isbn) {
   });
 
   let bookData = null;
+  const startedAt = Date.now();
 
   // 2. Query Google Books first if enabled
   if (settings.enable_google_books) {
@@ -180,6 +182,7 @@ async function queryExternalISBN(isbn) {
             cover_image_url: normalizeCoverUrl(info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail)),
             page_count: info.pageCount || null,
             publication_date: info.publishedDate || null,
+            description: cleanDescription(info.description),
           };
         }
       } else {
@@ -220,12 +223,20 @@ async function queryExternalISBN(isbn) {
             cover_image_url: normalizeCoverUrl(coverUrl),
             page_count: info.number_of_pages || null,
             publication_date: info.publish_date || null,
+            description: null,
           };
         }
       }
     } catch (err) {
       console.error('⚠️ OpenLibrary fetch failed:', err.message);
     }
+  }
+
+  // 4. Neither lookup above is guaranteed a description. Spend only what is left
+  // of the callers' 12s limit on it, so it can never cost them the book itself.
+  if (bookData && !bookData.description && settings.enable_open_library) {
+    const left = Math.min(3000, 11000 - (Date.now() - startedAt));
+    if (left > 250) bookData.description = await openLibraryDescription(isbn, bookData.title, left);
   }
 
   return bookData;
@@ -256,7 +267,7 @@ router.get('/search', async (req, res) => {
 
     // 2. Search local database first using ILIKE wildcard searches
     const localBooks = await query(
-      `SELECT id, isbn, title, author, publisher, cover_image_url, page_count, publication_date
+      `SELECT id, isbn, title, author, publisher, cover_image_url, page_count, publication_date, description
        FROM books
        WHERE title ILIKE $1 OR author ILIKE $1
        LIMIT 10`,
@@ -307,6 +318,7 @@ router.get('/search', async (req, res) => {
                   cover_image_url: normalizeCoverUrl(info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail)),
                   page_count: info.pageCount || null,
                   publication_date: info.publishedDate || null,
+                  description: cleanDescription(info.description),
                   source: 'google_books',
                 });
               }
@@ -439,8 +451,8 @@ router.post('/scan/:isbn', async (req, res, next) => {
           if (!catalogBook) {
             // Save partial/complete metadata to global catalog
             const insertRes = await tx(
-              `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
+              `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date, description)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                ON CONFLICT (isbn) DO UPDATE SET isbn = books.isbn
                RETURNING *`,
               [
@@ -451,6 +463,7 @@ router.post('/scan/:isbn', async (req, res, next) => {
                 externalData.cover_image_url,
                 externalData.page_count,
                 externalData.publication_date,
+                externalData.description,
               ]
             );
             catalogBook = insertRes.rows[0];
@@ -520,6 +533,7 @@ router.post('/manual', async (req, res) => {
     coverImageUrl,
     pageCount,
     publicationDate,
+    description,
     physicalLocation,
     notes,
     scannedBarcode,
@@ -555,15 +569,17 @@ router.post('/manual', async (req, res) => {
             if (bookRes.rows.length > 0) {
               book = bookRes.rows[0];
               // Enrich existing cache if missing fields are provided
-              await tx(
+              const enriched = await tx(
                 `UPDATE books
                  SET title = COALESCE($1, title),
                      author = COALESCE($2, author),
                      publisher = COALESCE($3, publisher),
                      cover_image_url = COALESCE($4, cover_image_url),
                      page_count = COALESCE($5, page_count),
-                     publication_date = COALESCE($6, publication_date)
-                 WHERE id = $7`,
+                     publication_date = COALESCE($6, publication_date),
+                     description = COALESCE($7, description)
+                 WHERE id = $8
+                 RETURNING *`,
                 [
                   title.trim(),
                   author ? author.trim() : null,
@@ -571,9 +587,12 @@ router.post('/manual', async (req, res) => {
                   normalizeCoverUrl(coverImageUrl && coverImageUrl.trim()),
                   pageCount ? parseInt(pageCount, 10) : null,
                   publicationDate ? publicationDate.trim() : null,
+                  cleanDescription(description),
                   book.id,
                 ]
               );
+              // Answer with what was just saved, not the row as it was before
+              book = enriched.rows[0] || book;
             }
           }
 
@@ -582,8 +601,8 @@ router.post('/manual', async (req, res) => {
             // Generate a mock unique ISBN if not provided
             const finalIsbn = cleanedIsbn || `MANUAL-${Date.now()}`;
             const insertRes = await tx(
-              `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
+              `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date, description)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                ON CONFLICT (isbn) DO UPDATE SET isbn = books.isbn
                RETURNING *`,
               [
@@ -594,6 +613,7 @@ router.post('/manual', async (req, res) => {
                 normalizeCoverUrl(coverImageUrl && coverImageUrl.trim()),
                 pageCount ? parseInt(pageCount, 10) : null,
                 publicationDate ? publicationDate.trim() : null,
+                cleanDescription(description),
               ]
             );
             book = insertRes.rows[0];
@@ -861,7 +881,7 @@ router.post('/mapping/:mappingId/delete', async (req, res) => {
  */
 router.put('/:bookId', async (req, res) => {
   const bookId = parseInt(req.params.bookId, 10);
-  const { title, author, publisher, coverImageUrl, pageCount, publicationDate } = req.body;
+  const { title, author, publisher, coverImageUrl, pageCount, publicationDate, description } = req.body;
 
   if (isNaN(bookId)) {
     return res.status(400).json({ error: 'Invalid book ID.' });
@@ -876,8 +896,9 @@ router.put('/:bookId', async (req, res) => {
     const updatedBook = await query(
       `UPDATE books 
        SET title = $1, author = $2, publisher = $3, 
-           cover_image_url = $4, page_count = $5, publication_date = $6
-       WHERE id = $7 
+           cover_image_url = $4, page_count = $5, publication_date = $6,
+           description = CASE WHEN $7 THEN $8 ELSE description END
+       WHERE id = $9 
        RETURNING *`,
       [
         title.trim(),
@@ -886,6 +907,9 @@ router.put('/:bookId', async (req, res) => {
         normalizeCoverUrl(coverImageUrl && coverImageUrl.trim()),
         pageCount ? parseInt(pageCount, 10) : null,
         publicationDate ? publicationDate.trim() : null,
+        // Callers that predate descriptions omit it, which must not erase one
+        description !== undefined,
+        cleanDescription(description),
         bookId,
       ]
     );
@@ -933,8 +957,8 @@ router.get('/lookup/:isbn', async (req, res) => {
         if (externalData) {
           // Insert into global catalog books table to cache it
           const insertRes = await query(
-            `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `INSERT INTO books (isbn, title, author, publisher, cover_image_url, page_count, publication_date, description)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
              RETURNING *`,
             [
               externalData.isbn,
@@ -944,6 +968,7 @@ router.get('/lookup/:isbn', async (req, res) => {
               externalData.cover_image_url,
               externalData.page_count,
               externalData.publication_date,
+              externalData.description,
             ]
           );
           book = insertRes.rows[0];

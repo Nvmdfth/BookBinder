@@ -164,6 +164,22 @@ describe('POST /api/admin/restore', () => {
     expect(restoreDatabase).toHaveBeenCalledWith(Buffer.from('archive-bytes'));
   });
 
+  it('re-applies the schema afterwards, so an older archive gains newer columns', async () => {
+    const { initDb } = require('../src/db/db');
+    initDb.mockClear();
+    restoreDatabase.mockImplementation(async () => expect(initDb).not.toHaveBeenCalled());
+    mockSql([], { authenticatedAs: 'admin' });
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', authCookie('admin'))
+      .field('confirm', 'REPLACE_ALL_DATA')
+      .attach('file', Buffer.from('archive-bytes'), 'backup.dump');
+
+    expect(res.status).toBe(200);
+    expect(initDb).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a request with no confirmation, before spawning anything', async () => {
     mockSql([], { authenticatedAs: 'admin' });
 

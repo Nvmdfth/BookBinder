@@ -110,7 +110,7 @@ router.get('/:id', verifyBookshelfAccess, async (req, res) => {
     // 2. Query books linked to this bookshelf
     const booksRes = await query(
       `SELECT ub.id AS mapping_id, b.id AS book_id, b.isbn, b.title, b.author, 
-              b.publisher, b.cover_image_url, b.page_count, b.publication_date, 
+              b.publisher, b.cover_image_url, b.page_count, b.publication_date, b.description,
               ub.physical_location, ub.notes, ub.created_at AS mapping_created_at, ub.is_read
        FROM user_books ub
        JOIN books b ON ub.book_id = b.id

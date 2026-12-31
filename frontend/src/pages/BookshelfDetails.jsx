@@ -100,6 +100,7 @@ export default function BookshelfDetails() {
   const [manualCover, setManualCover] = useState('');
   const [manualPages, setManualPages] = useState('');
   const [manualPubDate, setManualPubDate] = useState('');
+  const [manualDescription, setManualDescription] = useState('');
   const [manualLocation, setManualLocation] = useState('');
   const [manualNotes, setManualNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -148,6 +149,7 @@ export default function BookshelfDetails() {
           coverImageUrl: book.cover_image_url,
           pageCount: book.page_count,
           publicationDate: book.publication_date,
+          description: book.description,
           physicalLocation: '',
           notes: '',
         }),
@@ -170,6 +172,7 @@ export default function BookshelfDetails() {
             cover_image_url: data.book.cover_image_url,
             page_count: data.book.page_count,
             publication_date: data.book.publication_date,
+            description: data.book.description,
             physical_location: data.mapping.physical_location,
             notes: data.mapping.notes,
             mapping_created_at: data.mapping.created_at,
@@ -311,6 +314,7 @@ export default function BookshelfDetails() {
     setManualCover('');
     setManualPages('');
     setManualPubDate('');
+    setManualDescription('');
     setManualLocation('');
     setManualNotes('');
     setActiveTab('manual');
@@ -375,6 +379,7 @@ export default function BookshelfDetails() {
               cover_image_url: data.book.cover_image_url,
               page_count: data.book.page_count,
               publication_date: data.book.publication_date,
+              description: data.book.description,
               physical_location: data.mapping.physical_location,
               notes: data.mapping.notes,
               // Carried through so the "recently added" sort can order this row
@@ -458,6 +463,7 @@ export default function BookshelfDetails() {
           coverImageUrl: manualCover,
           pageCount: manualPages,
           publicationDate: manualPubDate,
+          description: manualDescription,
           physicalLocation: manualLocation,
           notes: manualNotes,
         }),
@@ -479,6 +485,7 @@ export default function BookshelfDetails() {
             cover_image_url: data.book.cover_image_url,
             page_count: data.book.page_count,
             publication_date: data.book.publication_date,
+            description: data.book.description,
             physical_location: data.mapping.physical_location,
             notes: data.mapping.notes,
             mapping_created_at: data.mapping.created_at,
@@ -498,6 +505,7 @@ export default function BookshelfDetails() {
       setManualCover('');
       setManualPages('');
       setManualPubDate('');
+      setManualDescription('');
       setManualLocation('');
       setManualNotes('');
     } catch (err) {
@@ -979,6 +987,17 @@ export default function BookshelfDetails() {
             </div>
             {textField('manual-cover', 'Cover image link', manualCover, setManualCover, { type: 'url', placeholder: 'https://' })}
             <div className="form-group">
+              <label className="form-label" htmlFor="manual-description">Description</label>
+              <textarea
+                id="manual-description"
+                className="form-input"
+                value={manualDescription}
+                onChange={(e) => setManualDescription(e.target.value)}
+                placeholder="What the book is about"
+                disabled={actionLoading}
+              />
+            </div>
+            <div className="form-group">
               <label className="form-label" htmlFor="manual-notes">Notes</label>
               <textarea
                 id="manual-notes"
@@ -1369,6 +1388,31 @@ export default function BookshelfDetails() {
   );
 }
 
+/** Longer than this and a description opens folded, so the facts stay in reach. */
+const FOLD_AT = 320;
+
+function Description({ text }) {
+  const [open, setOpen] = useState(false);
+  const folds = text.length > FOLD_AT;
+  return (
+    <div>
+      <h3>About this book</h3>
+      <p id="book-about" className={`book-about${folds && !open ? ' book-about-folded' : ''}`}>{text}</p>
+      {folds && (
+        <button
+          type="button"
+          className="text-btn"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="book-about"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Everything about one copy: the cover, where it stands, and what it is. */
 function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemove }) {
   const place = (book.physical_location || '').trim();
@@ -1435,6 +1479,8 @@ function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemo
           </div>
           <MiniShelf books={together.slice(start, start + 40)} highlightId={book.mapping_id} />
         </div>
+
+        {book.description && <Description key={book.mapping_id} text={book.description} />}
 
         {book.notes && (
           <div>
