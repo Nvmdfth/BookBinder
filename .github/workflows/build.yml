@@ -1,0 +1,80 @@
+# Tests every change. On main, also builds the container, starts it to be sure
+# it runs, and publishes it to ghcr.io/nvmdfth/bookbinder.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so an older build cannot replace a newer one as "latest"
+concurrency:
+  group: build-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Backend tests
+        working-directory: backend
+        run: npm ci --no-audit --no-fund && npm test
+      - name: Frontend lint and tests
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run lint && npm test
+
+  publish:
+    needs: test
+    # Never for pull requests: those can come from anyone
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/nvmdfth/bookbinder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+
+      - name: Start it with an empty database
+        env:
+          POSTGRES_PASSWORD: only-for-this-check
+          JWT_SECRET: only-for-this-check
+        run: |
+          docker compose up -d --no-build
+          for _ in $(seq 60); do
+            if curl -sf localhost:5000/api/health; then ready=1; break; fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then docker compose logs; exit 1; fi
+          curl -sf localhost:5000/ | grep -q '/assets/index-'
+          docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" app pg_dump -h db -U postgres bookbinder > /dev/null
+          docker compose down -v
+
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

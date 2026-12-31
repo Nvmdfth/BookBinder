@@ -20,6 +20,10 @@ services:
 
   # 2. Unified Web & API Express App Container
   app:
+    # Built and tested by GitHub on every change to main, for ARM. Set
+    # BOOKBINDER_TAG to a commit ID to stay on, or go back to, one version.
+    # `docker compose up -d --build` builds from this folder instead.
+    image: ghcr.io/nvmdfth/bookbinder:${BOOKBINDER_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile

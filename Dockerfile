@@ -6,7 +6,7 @@ WORKDIR /app/frontend
 
 # Copy dependencies manifest
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 
 # Copy source code and build production bundle
 COPY frontend/ ./
@@ -32,7 +32,7 @@ RUN apk add --no-cache postgresql16-client
 
 # Copy backend dependencies manifest
 COPY backend/package*.json ./
-RUN npm install --only=production
+RUN npm ci --omit=dev
 
 # Copy backend source code
 COPY backend/ ./

@@ -17,6 +17,8 @@ services:
       - pg_data_e2e:/var/lib/postgresql/data
 
   app:
+    # Its own name, or a test build would replace the image the real app runs
+    image: bookbinder-e2e-app
     container_name: bookbinder-e2e-app
     environment:
       # Fixed credentials for the seeded admin, so specs have a known account

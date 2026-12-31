@@ -130,6 +130,19 @@ BookBinder/
 
 The published container serves both the API and the built SPA on a single port, so it sits behind a reverse proxy or tunnel without extra routing. Behind TLS termination, `trust proxy` honours `X-Forwarded-Proto` — the session cookie's `Secure` flag follows the browser's connection rather than the app's, which is what lets it work over both a LAN address and a public HTTPS host.
 
+### Updating
+
+GitHub tests every change to `main`, then builds the container, starts it, and publishes it for ARM as `ghcr.io/nvmdfth/bookbinder`. To install the newest one, make a backup (Admin → Backups), then:
+
+```bash
+git pull
+docker compose pull app && docker compose up -d --no-deps app
+```
+
+**To go back**, set `BOOKBINDER_TAG` in `.env` to the full commit ID of an earlier version and run the second line again. If the newer version changed the database, restore the backup you made too.
+
+On an Intel or AMD machine, use `docker compose up -d --build` to build it there.
+
 `scripts/watchdog.sh` is an optional auto-updater for a self-hosted box: it polls the remote branch every 60s and rebuilds the stack only when a new commit lands. Set `PROJECT_DIR` and `BRANCH` inside it before use.
 
 ---

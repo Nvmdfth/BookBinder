@@ -1,1 +1,16 @@
+# The image is public. Nothing private or local belongs in it.
+.git
+.github
+.agents
+.claude
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/uploads
+**/*.dump
+**/*.log
 backups/
+backend/tests
+docs
+e2e
