@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
 const { authenticateApiToken } = require('../middleware/apiTokenAuth');
+const { initDb } = require('../db/db');
 const { dumpDatabase, restoreDatabase, MAX_ARCHIVE_BYTES } = require('../services/pgBackup');
 
 const router = express.Router();
@@ -94,6 +95,9 @@ router.post('/restore', uploadArchive, async (req, res) => {
 
   try {
     await restoreDatabase(req.file.buffer);
+    // The archive brings its own schema with it. One taken before a column was
+    // added would leave every query that names it failing until a restart.
+    await initDb();
     console.log(`♻️ Database restored from an archive uploaded by user ID ${req.user.id}.`);
     return res.json({
       message: 'Database restored successfully. You may need to sign in again.',

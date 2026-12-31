@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS books (
     cover_image_url TEXT,
     page_count INTEGER,
     publication_date VARCHAR(100),
+    description TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -79,6 +80,7 @@ ON CONFLICT (key) DO NOTHING;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_disabled BOOLEAN DEFAULT FALSE;
 ALTER TABLE bookshelves ADD COLUMN IF NOT EXISTS is_wishlist BOOLEAN DEFAULT FALSE;
 ALTER TABLE user_books ADD COLUMN IF NOT EXISTS is_read BOOLEAN DEFAULT FALSE;
+ALTER TABLE books ADD COLUMN IF NOT EXISTS description TEXT;
 
 -- 9. Migration: Add theme and palette columns to the users table safely
 ALTER TABLE users ADD COLUMN IF NOT EXISTS theme VARCHAR(50) DEFAULT 'dark';

@@ -1140,6 +1140,11 @@ select.form-input {
 .book-where-head p { font-size: 0.875rem; color: var(--text-muted); }
 .book-where .mini-shelf { margin-inline: -16px; padding-inline: 16px; height: 86px; }
 
+.book-about { margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.book-about-folded { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.text-btn { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-color); font-weight: 600; cursor: pointer; }
+.text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 .facts { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); }
 .facts div { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 .facts dt { font-size: 0.875rem; color: var(--text-muted); }
