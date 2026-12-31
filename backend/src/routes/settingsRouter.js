@@ -186,7 +186,7 @@ router.post('/orphans/prune', async (req, res) => {
 });
 
 /**
- * GET /api/settings/users - Audit accounts lists (Admin Only) with inventory summaries (Req 38 / 4.2.1 Metadata)
+ * GET /api/settings/users - Audit accounts lists (Admin Only) with inventory summaries
  */
 router.get('/users', async (req, res) => {
   try {
@@ -205,7 +205,7 @@ router.get('/users', async (req, res) => {
 });
 
 /**
- * PUT /api/settings/users/:userId/disable - Toggle user disabled status (Admin Only) (Req 38)
+ * PUT /api/settings/users/:userId/disable - Toggle user disabled status (Admin Only)
  */
 router.put('/users/:userId/disable', async (req, res) => {
   const targetUserId = parseInt(req.params.userId, 10);
@@ -215,7 +215,7 @@ router.put('/users/:userId/disable', async (req, res) => {
     return res.status(400).json({ error: 'Invalid user ID.' });
   }
 
-  // Active self-action guard (Req 38 Self Shield)
+  // Active self-action guard
   if (targetUserId === req.user.id) {
     return res.status(400).json({ error: 'Operation blocked. You cannot disable your own active administrator account.' });
   }
@@ -239,7 +239,7 @@ router.put('/users/:userId/disable', async (req, res) => {
 });
 
 /**
- * PUT /api/settings/users/:userId/role - Modify user role (Admin Only) (Req 38)
+ * PUT /api/settings/users/:userId/role - Modify user role (Admin Only)
  */
 router.put('/users/:userId/role', async (req, res) => {
   const targetUserId = parseInt(req.params.userId, 10);
@@ -253,7 +253,7 @@ router.put('/users/:userId/role', async (req, res) => {
     return res.status(400).json({ error: 'A valid role parameter (user or admin) is required.' });
   }
 
-  // Active self-action guard (Req 38 Self Shield)
+  // Active self-action guard
   if (targetUserId === req.user.id) {
     return res.status(400).json({ error: 'Operation blocked. You cannot demote or modify the role of your own active administrator account.' });
   }
@@ -277,7 +277,7 @@ router.put('/users/:userId/role', async (req, res) => {
 });
 
 /**
- * PUT /api/settings/users/:userId/reset-password - Admin-triggered password reset (Admin Only) (Req 38)
+ * PUT /api/settings/users/:userId/reset-password - Admin-triggered password reset (Admin Only)
  */
 router.put('/users/:userId/reset-password', async (req, res) => {
   const targetUserId = parseInt(req.params.userId, 10);
@@ -291,7 +291,7 @@ router.put('/users/:userId/reset-password', async (req, res) => {
     return res.status(400).json({ error: TOO_SHORT });
   }
 
-  // Active self-action guard (Req 38 Self Shield)
+  // Active self-action guard
   if (targetUserId === req.user.id) {
     return res.status(400).json({ error: 'Operation blocked. Please update your own password via the Profile Settings portal instead.' });
   }
@@ -367,7 +367,7 @@ router.get('/users/:userId/deletion-preview', async (req, res) => {
 });
 
 /**
- * DELETE /api/settings/users/:userId - Cascade User Account Deletion (Admin Only) (Req 38)
+ * DELETE /api/settings/users/:userId - Cascade User Account Deletion (Admin Only)
  */
 router.delete('/users/:userId', async (req, res) => {
   const targetUserId = parseInt(req.params.userId, 10);
@@ -376,7 +376,7 @@ router.delete('/users/:userId', async (req, res) => {
     return res.status(400).json({ error: 'Invalid user ID.' });
   }
 
-  // Active self-action guard (Req 38 Self Shield)
+  // Active self-action guard
   if (targetUserId === req.user.id) {
     return res.status(400).json({ error: 'Operation blocked. You cannot delete your own active administrator account.' });
   }

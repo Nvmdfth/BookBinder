@@ -15,7 +15,7 @@ async function verifyBookshelfAccess(req, res, next) {
   }
 
   try {
-    // 1. Fetch bookshelf details and check if the owner is disabled (Req 38 / 4.3)
+    // 1. Fetch bookshelf details and check if the owner is disabled
     const shelfRes = await query(
       `SELECT b.id, b.user_id, b.name, u.is_disabled AS owner_disabled 
        FROM bookshelves b

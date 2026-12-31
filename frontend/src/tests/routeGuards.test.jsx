@@ -1,5 +1,5 @@
 /**
- * PRD §2 requires the RBAC matrix to be enforced at the frontend routing level as
+ * The permission rules have to be enforced at the frontend routing level as
  * well as in backend middleware. These cover the client half of that contract;
  * the server half is covered by backend/tests/adminSettings.test.js.
  */

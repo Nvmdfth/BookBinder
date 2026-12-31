@@ -8,7 +8,7 @@ const { isValidUPC, isValidBarcode, upcCore } = require('../src/utils/isbn');
  * carries UPC identifiers on two editions. Querying them for a UPC therefore
  * costs four sequential round trips and returns nothing — so a UPC that is not
  * already known locally must fail immediately and be learned from the manual
- * form instead (Req 4.1.3).
+ * form instead.
  */
 /** Shelf 5 is owned by user 1 (the 'owner' fixture), reached without a share row. */
 const SHELF_ACCESS = [

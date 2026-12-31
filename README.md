@@ -1,39 +1,83 @@
-# 📚 BookBinder
+<div align="center">
 
-BookBinder is an open-source, self-hosted, web-based home library management system designed to catalog, track, and organize physical book collections. It serves as a personal inventory engine, bridging the gap between digital indexing and the physical layout of your household or storage spaces.
+<img src="frontend/public/icon-192.png" alt="" width="84">
 
----
+# BookBinder
 
-## ✨ What it does
+**Know every book you own, and exactly where it is.**
 
-* **Catalog by barcode.** Scan an ISBN with your phone's camera and the book is looked up automatically via Google Books and OpenLibrary. Older paperbacks carrying a UPC rather than a Bookland EAN are learned on first scan: enter the book once, and every later scan of that barcode resolves locally.
-* **Scan without picking a shelf first.** The scan button lives in the app chrome. Each capture answers *do I already own this?* before asking where to file it, so you can stand in a bookshop and check.
-* **Shelves that map to real places.** Every copy records a physical location — which shelf, which box, which room — because the point is finding the book again.
-* **Wishlists**, marked per shelf, so wanted books live alongside owned ones without polluting the count.
-* **Reading**: want to read, reading or read, with dates and stars, and a page that adds up each year. Kept per copy, so people who can edit a shared shelf share one answer.
-* **Lending**: who has a book, when it is due, and what is overdue.
-* **Series and genre**, looked up in the background for books with an ISBN. Anything wrong can be corrected on your copy.
-* **On your phone, without a signal**: over https it installs like an app, and the last library it saw stays readable offline. Changes wait for a connection. Signing out clears it from the device.
-* **Sharing.** Shelves can be shared read-only or as a collaborator who can add and edit.
-* **Read tracking**, per copy rather than per title.
-* **Admin console** — account management, open-registration toggle, external lookup switches, catalog cache pruning, and database backup/restore.
-* **Themes** — light and dark, with selectable accent palettes, remembered per user.
+A home library you host yourself. Scan a barcode, say which shelf it went on, and find it again years later.
 
----
+[![Build](https://github.com/Nvmdfth/BookBinder/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Nvmdfth/BookBinder/actions/workflows/build.yml)
+![Runs on Intel, AMD and ARM](https://img.shields.io/badge/runs%20on-amd64%20%7C%20arm64-1c2b8f)
+![Docker Compose](https://img.shields.io/badge/docker-compose-1c2b8f?logo=docker&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/postgresql-16-1c2b8f?logo=postgresql&logoColor=white)
 
-## 🛠️ Technology Stack
+[Features](#features) · [Get started](#get-started) · [Updating](#updating) · [Backups](#backups) · [Development](#development)
 
-* **Frontend:** React 18 SPA (Vite, React Router, mobile-first layouts, `html5-qrcode` camera scanning, lucide icons, per-user theme manager)
-* **Backend:** Express 4 REST API (JWT in HttpOnly cookies, role-based access control, bearer API tokens for automation)
-* **Database:** PostgreSQL 16 (relational schema, catalog-level deduplication, shared-shelf junctions; schema self-applies on boot)
-* **Deployment:** Docker Compose — one app container serving the API and the built SPA, one Postgres container, two named volumes
-* **Testing:** Jest + supertest (backend), Vitest + Testing Library (frontend), Playwright (end-to-end, real browser against the full stack), ESLint at zero warnings
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.webp"><img src="docs/screenshots/hero-light.webp" alt="BookBinder on a computer, showing a library as a row of illustrated book spines, and on a phone, showing the covers on one shelf" width="100%"></picture>
 
----
+</div>
 
-## 🚀 Getting Started
+## Features
 
-You need Docker and Docker Compose. Nothing else — Node is only required if you want to run the app outside containers.
+<table>
+<tr>
+<td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/scan-dark.webp"><img src="docs/screenshots/scan-light.webp" alt="Scanning a barcode on a phone. The app found Frankenstein and asks whether it is the right book" width="100%"></picture></td>
+<td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/shelf-dark.webp"><img src="docs/screenshots/shelf-light.webp" alt="A shelf on a phone, with filters for reading status and place above a grid of covers" width="100%"></picture></td>
+<td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/book-dark.webp"><img src="docs/screenshots/book-light.webp" alt="One book on a phone, with its reading status, dates and five-star rating" width="100%"></picture></td>
+<td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/reading-dark.webp"><img src="docs/screenshots/reading-light.webp" alt="A year of reading on a phone: 14 books, 5,602 pages, and a chart by month" width="100%"></picture></td>
+</tr>
+<tr>
+<td align="center" valign="top"><b>Scan it</b><br>The details fill themselves in</td>
+<td align="center" valign="top"><b>Shelve it</b><br>Filter by row, box or room</td>
+<td align="center" valign="top"><b>Read it</b><br>Dates, stars, notes and loans</td>
+<td align="center" valign="top"><b>Look back</b><br>Your reading, year by year</td>
+</tr>
+</table>
+
+### Cataloguing
+
+- **Scan with your phone's camera.** Books are looked up in your own catalogue first, then Google Books and Open Library.
+- **"Do I already own this?"** Every scan answers that before asking where to put the book, so it works in a bookshop too.
+- **Old paperbacks count.** Type in a book with a shop barcode (UPC) once, and the next scan knows it.
+- **Places in your own words**, from "Row 2, left" to "Plastic tub under the workbench".
+- **Your corrections stay yours.** Fix a title or cover on your copy without changing anyone else's.
+- **Work in bulk.** Move, place, mark or remove many books at once, and import or export a spreadsheet (CSV).
+
+### Living with your books
+
+- **Reading:** want to read, reading or read, with dates, stars and yearly totals.
+- **Lending:** who has it, when it is due back, and what is overdue.
+- **Series and genre**, filled in for you in the background.
+- **Can't decide?** Let it pick an unread book.
+- **A wishlist** that stays out of your totals.
+
+### Sharing a household
+
+- **Share a shelf** to look at or to edit together, by email or with a link that works once.
+- **Works without a signal.** Install it on your phone, and the last library it saw stays readable offline. Changes wait for a connection.
+- **Private by default.** Sign-up is closed unless you open it, and nobody sees a shelf you haven't shared.
+
+### Running it
+
+- **Backs itself up** every day, pictures included, and warns you if that stops.
+- **Two-step sign-in**, password reset links and an activity log.
+- **Two containers**, a database and the app, small enough for a Raspberry Pi.
+
+### Five colours, light and dark
+
+It follows your device until you choose. Books without a cover get one drawn for them, so no shelf is ever a wall of blanks.
+
+<div align="center">
+<img src="docs/screenshots/colours.webp" alt="The library page in five colours: blue, aubergine, green, brown and red" width="100%">
+</div>
+
+## Get started
+
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+
+**1. Download it and make your settings file**
 
 ```bash
 git clone https://github.com/Nvmdfth/BookBinder.git
@@ -41,28 +85,43 @@ cd BookBinder
 cp .env.example .env
 ```
 
-Edit `.env` before the first boot. These values matter, and the app will not start without the first two:
+**2. Fill in `.env`.** Set `POSTGRES_PASSWORD` and `JWT_SECRET` to long random values (`openssl rand -hex 32` makes one), and choose the email and password for the first admin account.
+
+**3. Start it**
+
+```bash
+docker compose up -d
+```
+
+Open **http://localhost:5000** and sign in. To let someone else in, use **Admin → Invite someone**, or share a shelf with a link.
+
+> [!IMPORTANT]
+> Phones only allow the camera, installing and offline use over **https**. Put BookBinder behind a reverse proxy or a tunnel, such as Caddy or Cloudflare Tunnel, to use them. Everything else works over plain http at home.
+
+<details>
+<summary><b>All settings</b></summary>
+
+<br>
 
 | Variable | Why it matters |
 |---|---|
 | `POSTGRES_PASSWORD` | The database password. It is fixed when the database is first created: changing it later also needs `ALTER USER` inside Postgres. |
 | `JWT_SECRET` | Signs session cookies. Use a long random value, and don't change it afterwards — every existing session dies when you do. |
-| `BOOKBINDER_ADMIN_EMAIL` / `_PASS` | Seeds the first administrator, and **only** on a genuinely empty database. See [Administrator Access](#-administrator-access). |
+| `BOOKBINDER_ADMIN_EMAIL` / `_PASS` | Seeds the first administrator, and **only** on a genuinely empty database. See [Administrator access](#administrator-access). |
 | `GOOGLE_BOOKS_API_KEY` | Optional but recommended. Without it, wildcard searches hit Google's unauthenticated rate limit and start returning `429`. |
-| `TRUST_PROXY_HOPS` | How many reverse proxies sit in front of the app. `1` (the default) suits a Cloudflare Tunnel or a single nginx; use `0` when the port is reachable directly. Getting this wrong matters — see below. |
+| `TRUST_PROXY_HOPS` | How many reverse proxies sit in front of the app. `1` (the default) suits a Cloudflare Tunnel or a single nginx; use `0` when the port is reachable directly. Getting this wrong matters: see the next section. |
 | `BACKUP_PATH` | The folder for scheduled backups. Ideally on another disk. |
 | `APP_URL`, `SMTP_*` | Optional. The address people use, and an email account to send from, so they can reset their own passwords. Without them an admin makes reset links instead. |
 | `RATE_LIMIT_AUTH_MAX` / `_ADMIN_MAX` | Requests allowed per client IP per 15 minutes before a `429`. Defaults: 10 for `/api/auth/*`, 60 for `/api/admin/*`. |
+| `PORT` | The port on your machine. Default: `5000`. |
+| `BOOKBINDER_TAG` | The version to run. Default: `latest`. See [Updating](#updating). |
 
-Then:
+</details>
 
-```bash
-docker compose up -d --build
-```
+<details>
+<summary><b>Setting <code>TRUST_PROXY_HOPS</code> correctly</b></summary>
 
-The app is at **http://localhost:5000** (change with `PORT`). Sign in with the admin credentials you just set. Open registration is **off** by default. To let someone in, use **Admin → Invite someone**, or share a shelf with a link: each link works once, for a week, even while sign-up is closed.
-
-### A note on `TRUST_PROXY_HOPS`
+<br>
 
 The rate limiters identify a client by `req.ip`, and Express derives that from `X-Forwarded-For` — a header the client writes. This setting is what tells Express how much of it to believe.
 
@@ -70,67 +129,9 @@ Set it to the number of proxies actually in front of the container. Too high and
 
 Note that `docker-compose.yml` publishes port 5000 on the host. If that port is reachable from anywhere other than your tunnel, either set `TRUST_PROXY_HOPS=0` or bind the mapping to `127.0.0.1:${PORT}:5000` so only the local tunnel can reach it.
 
----
+</details>
 
-## 💻 Development
-
-Running outside Docker needs a Postgres reachable on `localhost:5432` — the compose file's `db` service is fine on its own:
-
-```bash
-docker compose up -d db
-
-cd backend && npm install && npm run dev     # API on :5000, nodemon
-cd frontend && npm install && npm run dev    # Vite on :5173, proxies /api to :5000
-```
-
-### Tests
-
-```bash
-cd backend  && npx jest         # unit + route tests, db and child_process mocked
-cd frontend && npx vitest run   # component tests, jsdom
-cd frontend && npm run lint     # eslint, --max-warnings 0
-cd e2e      && npm test         # Playwright against a real stack it builds itself
-```
-
-The e2e suite boots and tears down its own containers; see [e2e/README.md](e2e/README.md). `npm run tour` there screenshots every screen and audits contrast.
-
----
-
-## 📂 Project Structure
-
-```
-BookBinder/
-├── backend/
-│   ├── src/
-│   │   ├── db/            init.sql — schema, replayed idempotently on every boot
-│   │   ├── middleware/    cookie auth, bearer API tokens, share access, activity log hook
-│   │   ├── routes/        one file per area: auth, shelves, books, loans, stats, backups…
-│   │   ├── services/      backups, email, activity log, series and genre lookup
-│   │   └── utils/         ISBN normalisation, session cookie, token minting
-│   ├── scripts/           reset-admin.js
-│   └── tests/             Jest + supertest
-├── frontend/
-│   ├── public/            icons, manifest and sw.js (what is kept offline)
-│   └── src/
-│       ├── components/    Modal, BarcodeScanner, ScanModal, BookVolume, BackupCard, Layout
-│       ├── context/       AuthProvider, ThemeProvider
-│       ├── pages/         Dashboard, BookshelfDetails, AdminConsole, ProfileSettings, auth
-│       └── tests/         Vitest + Testing Library
-├── e2e/                   Playwright suite and design tour
-├── docs/                  design specs and implementation plans
-├── scripts/watchdog.sh    optional auto-deploy poller (see Deployment)
-├── docker-compose.yml     app + db, two named volumes
-├── Dockerfile             two stages: build the SPA, then serve it from Express
-└── BookBinder_PRD.md      product requirements
-```
-
----
-
-## 🚢 Deployment
-
-The published container serves both the API and the built SPA on a single port, so it sits behind a reverse proxy or tunnel without extra routing. Behind TLS termination, `trust proxy` honours `X-Forwarded-Proto` — the session cookie's `Secure` flag follows the browser's connection rather than the app's, which is what lets it work over both a LAN address and a public HTTPS host.
-
-### Updating
+## Updating
 
 GitHub tests every change to `main`, then builds the container, starts it, and publishes it for Intel, AMD and ARM machines as `ghcr.io/nvmdfth/bookbinder`.
 
@@ -147,13 +148,11 @@ To run your own changes, `docker compose up -d --build` builds from this folder.
 
 `scripts/watchdog.sh` is an optional auto-updater for a self-hosted box: it polls the remote branch every 60s and rebuilds the stack only when a new commit lands. Set `PROJECT_DIR` and `BRANCH` inside it before use.
 
----
-
-## 🔑 Administrator Access
+## Administrator access
 
 `BOOKBINDER_ADMIN_EMAIL` and `BOOKBINDER_ADMIN_PASS` seed the first administrator, and only ever on a **genuinely empty** database — the seeding step is skipped as soon as any user exists. Changing the password in the app is therefore permanent: restarting the stack will not revert it, and editing `.env` afterwards has no effect on an existing install.
 
-**To change your own password**, sign in and use Profile → Update Password.
+**To change your own password**, sign in and open **You**, then "Email and password".
 
 **If nobody can sign in** — a forgotten password, or an administrator who disabled their own account — recover from the host:
 
@@ -169,16 +168,7 @@ docker compose exec app npm run reset-admin -- --email someone@example.com
 
 The tool never creates an account: an address it does not recognise is an error, so a typo cannot quietly mint a second administrator. It re-enables the account if it was disabled, and signs out every existing session for it.
 
----
-
-## 💾 Backups
-
-Your data lives in two named Docker volumes:
-
-* **`bookbinder-pg-data`** — the Postgres cluster (books, shelves, users, everything relational).
-* **`bookbinder-uploads-data`** — avatar images.
-
-On a Linux host you'll find them under `/var/lib/docker/volumes/<name>/_data`. Both volumes survive `docker compose down`, container restarts, and image rebuilds — the only thing that destroys them is `docker compose down -v`.
+## Backups
 
 **BookBinder backs itself up.** Once a day it writes one file holding the database and everyone's pictures to `BACKUP_PATH` (`./backups` unless you set it), and keeps the newest 14. Admin → Backups shows when the last one was made, warns admins anywhere in the app if they stop working, and lets you download one, go back to one, or change how often they run.
 
@@ -189,7 +179,37 @@ Two things to know:
 
 Restoring replaces everything, so it asks you to type a word first. It accepts these files and the database-only `.dump` files below. Files from the API contain the database only, without pictures.
 
-### Automating backups
+<details>
+<summary><b>Where the data lives</b></summary>
+
+<br>
+
+Your data lives in two named Docker volumes:
+
+* **`bookbinder-pg-data`** — the Postgres cluster (books, shelves, users, everything relational).
+* **`bookbinder-uploads-data`** — avatar images.
+
+On a Linux host you'll find them under `/var/lib/docker/volumes/<name>/_data`. Both volumes survive `docker compose down`, container restarts, and image rebuilds — the only thing that destroys them is `docker compose down -v`.
+
+</details>
+
+<details>
+<summary><b>What restoring does</b></summary>
+
+<br>
+
+Restoring replaces every row in the database. Alongside the file, the restore endpoint requires a `confirm=REPLACE_ALL_DATA` field — without it, nothing happens. And because restoring rewrites the `users` table too, restoring an archive whose users differ from your current ones will sign you out; signing in again afterward is expected, not a bug.
+
+**Restoring also rewrites `api_tokens`,** since that table is part of the dump like any other. Any token minted after the archive was taken — including, potentially, the very credential the automation used to call the restore endpoint — reverts to whatever tokens existed at backup time and stops working. If a scheduled backup job starts failing with `401` right after a restore, make a fresh key on the Admin page; this is expected, not a sign the restore went wrong.
+
+**Older backups restore too.** The restore clears the database and rebuilds it from the archive, then adds anything newer versions need. It all happens as one transaction, so if any part fails your current data is left as it was.
+
+</details>
+
+<details>
+<summary><b>Fetching backups from another program</b></summary>
+
+<br>
 
 This is only for fetching backups from another program. Make an access key under Admin → Backups, then point anything that can send a header and save a response body at the endpoint. The whole contract is four lines:
 
@@ -229,14 +249,67 @@ Set the HTTP Request node to **continue on fail** if you want the workflow to ha
 
 Set the `Authorization` header, send, then *Save response → Save to a file*. Worth doing once before you automate anything: it confirms the token works and that what comes back is a real archive. These clients won't run your nightly backup, though — for that, use a scheduler like the two above.
 
-### Restoring is destructive
+**Access keys are as powerful as an admin password.** A token can download a backup containing every user's row, password hashes included, and can trigger a full restore. Treat it like an admin password: it's shown once at creation and never again, so store it somewhere durable immediately, and revoke it from the console the moment it's no longer needed.
 
-Restoring replaces every row in the database. Alongside the file, the restore endpoint requires a `confirm=REPLACE_ALL_DATA` field — without it, nothing happens. And because restoring rewrites the `users` table too, restoring an archive whose users differ from your current ones will sign you out; signing in again afterward is expected, not a bug.
+</details>
 
-**Restoring also rewrites `api_tokens`,** since that table is part of the dump like any other. Any token minted after the archive was taken — including, potentially, the very credential the automation used to call the restore endpoint — reverts to whatever tokens existed at backup time and stops working. If a scheduled backup job starts failing with `401` right after a restore, make a fresh key on the Admin page; this is expected, not a sign the restore went wrong.
+## Development
 
-**Older backups restore too.** The restore clears the database and rebuilds it from the archive, then adds anything newer versions need. It all happens as one transaction, so if any part fails your current data is left as it was.
+| | |
+|---|---|
+| **Frontend** | React 18, Vite, React Router, `html5-qrcode` |
+| **Backend** | Node 22, Express 4 |
+| **Database** | PostgreSQL 16. The schema creates and upgrades itself at start |
+| **Tests** | Jest, Vitest, Playwright, ESLint with no warnings allowed |
 
-### API tokens are admin-equivalent secrets
+Running outside Docker needs a Postgres reachable on `localhost:5432` — the compose file's `db` service is fine on its own:
 
-A token can download a backup containing every user's row, password hashes included, and can trigger a full restore. Treat it like an admin password: it's shown once at creation and never again, so store it somewhere durable immediately, and revoke it from the console the moment it's no longer needed.
+```bash
+docker compose up -d db
+
+cd backend && npm install && npm run dev     # API on :5000, nodemon
+cd frontend && npm install && npm run dev    # Vite on :5173, proxies /api to :5000
+```
+
+**Tests**
+
+```bash
+cd backend  && npx jest         # unit + route tests, db and child_process mocked
+cd frontend && npx vitest run   # component tests, jsdom
+cd frontend && npm run lint     # eslint, --max-warnings 0
+cd e2e      && npm test         # Playwright against a real stack it builds itself
+```
+
+The e2e suite boots and tears down its own containers; see [e2e/README.md](e2e/README.md). `npm run tour` there screenshots every screen and audits contrast.
+
+<details>
+<summary><b>Project structure</b></summary>
+
+<br>
+
+```
+BookBinder/
+├── backend/
+│   ├── src/
+│   │   ├── db/            init.sql — schema, replayed idempotently on every boot
+│   │   ├── middleware/    cookie auth, bearer API tokens, share access, activity log hook
+│   │   ├── routes/        one file per area: auth, shelves, books, loans, stats, backups…
+│   │   ├── services/      backups, email, activity log, series and genre lookup
+│   │   └── utils/         ISBN normalisation, session cookie, token minting
+│   ├── scripts/           reset-admin.js
+│   └── tests/             Jest + supertest
+├── frontend/
+│   ├── public/            icons, manifest and sw.js (what is kept offline)
+│   └── src/
+│       ├── components/    Modal, BarcodeScanner, ScanModal, BookVolume, BackupCard, Layout
+│       ├── context/       AuthProvider, ThemeProvider
+│       ├── pages/         Dashboard, BookshelfDetails, AdminConsole, ProfileSettings, auth
+│       └── tests/         Vitest + Testing Library
+├── e2e/                   Playwright suite and design tour
+├── docs/screenshots/      the pictures on this page
+├── scripts/watchdog.sh    optional auto-deploy poller (see Deployment)
+├── docker-compose.yml     app + db, two named volumes, backups folder
+└── Dockerfile             two stages: build the SPA, then serve it from Express
+```
+
+</details>

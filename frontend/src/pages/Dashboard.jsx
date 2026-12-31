@@ -73,7 +73,7 @@ export default function Dashboard() {
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // Book Roulette Modal State (Req v1.4)
+  // Book Roulette Modal State
   const [isRouletteModalOpen, setIsRouletteModalOpen] = useState(false);
   const [rouletteBook, setRouletteBook] = useState(null);
   const [rouletteLoading, setRouletteLoading] = useState(false);

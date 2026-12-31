@@ -1,5 +1,5 @@
 /**
- * Session cookie transport attributes (NFR 5.4).
+ * Session cookie transport attributes.
  *
  * A `Secure` cookie is discarded by browsers on any plain-HTTP origin that is
  * not localhost. Deriving that flag from the build mode therefore breaks every
@@ -64,7 +64,7 @@ describe('Session cookie Secure attribute', () => {
     expect(tokenCookie(res)).toMatch(/Secure/i);
   });
 
-  it('keeps HttpOnly and SameSite regardless of transport (NFR 5.4)', async () => {
+  it('keeps HttpOnly and SameSite regardless of transport', async () => {
     const plain = await login();
     const secure = await login({ 'X-Forwarded-Proto': 'https' });
 

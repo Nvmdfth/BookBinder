@@ -112,7 +112,7 @@ export default function Layout({ children }) {
         <div className="app-content">{children}</div>
       </main>
 
-      {/* Thumb-reachable tray (Req 4.1.1). Scanning is the app's main verb, so
+      {/* Thumb-reachable tray. Scanning is the app's main verb, so
           it takes the centre and the largest target. */}
       <nav className="app-bottom-tray" aria-label="Main">
         {link('/', 'Library', <Library size={22} />, 'tray-link')}

@@ -221,7 +221,7 @@ describe('ScanModal', () => {
       expect(labels.some((l) => l.includes('Sci-Fi'))).toBe(true);
       expect(labels.some((l) => l.includes('Book club'))).toBe(true);
       expect(labels.some((l) => l.includes('Wishlist'))).toBe(true);
-      // A view-only share is never a filing target (Req 4.3.2)
+      // A view-only share is never a filing target
       expect(labels.some((l) => l.includes("Dad's shelf"))).toBe(false);
     });
 

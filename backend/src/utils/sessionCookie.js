@@ -1,5 +1,5 @@
 /**
- * Session cookie transport attributes (NFR 5.4).
+ * Session cookie transport attributes.
  *
  * `secure` follows the connection the request actually arrived on, not the
  * build mode. Keying it off NODE_ENV stamps `Secure` on every cookie in a

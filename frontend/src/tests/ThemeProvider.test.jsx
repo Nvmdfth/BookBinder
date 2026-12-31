@@ -1,5 +1,5 @@
 /**
- * Req 4.1.2 — default initialization must mirror the OS colour scheme via
+ * Default initialization must mirror the OS colour scheme via
  * window.matchMedia, and a signed-in user's stored preference must override it.
  */
 import React from 'react';
@@ -65,7 +65,7 @@ describe('resolveSystemTheme', () => {
   });
 });
 
-describe('Guest theme initialization mirrors the OS (Req 4.1.2)', () => {
+describe('Guest theme initialization mirrors the OS', () => {
   it('starts in light mode when the OS prefers light', async () => {
     setPrefersDark(false);
 

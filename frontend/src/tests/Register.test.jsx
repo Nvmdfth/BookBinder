@@ -1,5 +1,5 @@
 /**
- * Req 4.4.2 — when the instance is closed, the registration view must hide its
+ * When the instance is closed, the registration view must hide its
  * inputs and show the exact fallback message.
  */
 import React from 'react';
@@ -50,8 +50,8 @@ beforeEach(() => {
   mockAuth.current = { register: vi.fn().mockResolvedValue({}) };
 });
 
-describe('Closed instance (Req 4.4.2)', () => {
-  it('shows the exact PRD fallback message', async () => {
+describe('Closed instance', () => {
+  it('shows the exact fallback message', async () => {
     stubRegistrationStatus(false);
 
     renderRegister();

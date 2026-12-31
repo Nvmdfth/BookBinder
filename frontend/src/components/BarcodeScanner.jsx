@@ -277,7 +277,7 @@ export default function BarcodeScanner({
 
           // ISBN-10/13 or valid UPC-A checksum matches count as a hit. Anything
           // else (library stickers, malformed reads) is ignored so the camera
-          // keeps scanning without firing a false success signal (Req 4.1.3).
+          // keeps scanning without firing a false success signal.
           const candidate = cleanISBN(decodedText);
           if (!isValidBarcode(candidate)) return;
 
@@ -296,7 +296,7 @@ export default function BarcodeScanner({
            * buzz the instant it decodes. A UPC-A does not: it is an ordinary
            * product code, and a cereal box satisfies the same checksum. Those
            * wait until the lookup resolves, or the signal would tell the user
-           * "got it" for something that was never a book (Req 4.1.3).
+           * "got it" for something that was never a book.
            */
           if (isValidISBN(candidate)) latestCallbacks.current.triggerSuccessSignals();
           latestCallbacks.current.handleScanLookup(candidate);
@@ -307,7 +307,7 @@ export default function BarcodeScanner({
         };
 
         try {
-          // Req 4.1.3 mandates the exact rear-camera constraint; the catch below is
+          // Ask for exactly the rear camera first; the catch below is
           // the required programmatic fallback for devices with a single camera.
           await html5Qrcode.start(
             { facingMode: { exact: 'environment' } },
@@ -683,6 +683,10 @@ const styles = {
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(16, 11, 7, 0.95)',
+    // Always dark, whatever the theme, so text on it takes light colours too
+    '--accent-color': 'var(--foil)',
+    '--text-muted': 'rgba(255, 252, 245, 0.75)',
+    '--danger-text': '#ff9b92',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',

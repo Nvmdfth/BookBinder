@@ -16,7 +16,7 @@ export default function Register() {
 
   const navigate = useNavigate();
 
-  // Proactive registration switch check on boot (Req 4.4.2)
+  // Proactive registration switch check on boot
   useEffect(() => {
     async function checkRegistrationSwitch() {
       try {
@@ -66,7 +66,7 @@ export default function Register() {
         )
       }
     >
-      {/* Locked Out Fallback View (Req 4.4.2) */}
+      {/* Locked Out Fallback View */}
       {isLocked ? (
         <div style={styles.locked}>
           <ShieldAlert size={40} style={{ color: 'var(--warning-color)' }} className="error-shake" />

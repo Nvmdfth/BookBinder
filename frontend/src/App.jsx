@@ -41,7 +41,7 @@ export function ProtectedRoute({ children }) {
 }
 
 /**
- * Admin-tier route wrapper. PRD §2 requires the RBAC matrix to be enforced at the
+ * Admin-tier route wrapper. The permission rules have to be enforced at the
  * frontend routing level as well as in backend middleware, so standard users are
  * bounced home rather than shown a console whose every request would 403.
  */

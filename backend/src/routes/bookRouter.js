@@ -245,7 +245,7 @@ async function queryExternalISBN(isbn) {
 }
 
 /**
- * GET /api/books/search - Search for books by title or author wildcards locally & externally (Req 1.2 Search)
+ * GET /api/books/search - Search for books by title or author wildcards locally & externally
  */
 router.get('/search', async (req, res) => {
   const queryStr = req.query.q;
@@ -390,7 +390,7 @@ router.post('/scan/:isbn', async (req, res, next) => {
   const isbn = cleanISBN(req.params.isbn);
 
   // Reject invalid barcodes outright rather than burning an external API call
-  // and caching junk in the global catalog (Req 4.1.3)
+  // and caching junk in the global catalog
   if (!isValidBarcode(isbn)) {
     return res.status(400).json({ error: 'A valid ISBN-10, ISBN-13, or UPC-A parameter is required.' });
   }
@@ -780,7 +780,7 @@ router.put('/mapping/:mappingId', async (req, res) => {
 
           let finalBookshelfId = bookshelfId;
 
-          // Cross-Shelf Reassignment Verification (Req 1.5 Reassignment)
+          // Cross-Shelf Reassignment Verification
           if (targetBookshelfId && parseInt(targetBookshelfId, 10) !== bookshelfId) {
             const targetId = parseInt(targetBookshelfId, 10);
 

@@ -1,5 +1,5 @@
 /**
- * ISBN normalization and checksum validation (Req 4.1.3)
+ * ISBN normalization and checksum validation
  *
  * Barcode scanners happily decode any EAN-13 they see — including the UPC on the
  * back of a cereal box. Validating the checksum is what separates "a barcode was

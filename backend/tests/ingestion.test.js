@@ -1,5 +1,5 @@
 /**
- * Ingestion pipeline coverage (PRD 3.2.1, 4.2.1, NFR 5.3).
+ * Ingestion pipeline coverage.
  *
  * The pipeline's whole purpose is to protect the external rate limit by serving
  * the global catalog first, and to map identical books back to one shared row.
@@ -43,7 +43,7 @@ afterEach(() => {
   delete global.fetch;
 });
 
-describe('ISBN validation gates the pipeline (Req 4.1.3)', () => {
+describe('ISBN validation gates the pipeline', () => {
   it('rejects a barcode that fails the ISBN checksum before any lookup', async () => {
     const fetchSpy = stubFetch();
     mockSql([], { authenticatedAs: 'owner' });
@@ -92,7 +92,7 @@ describe('ISBN validation gates the pipeline (Req 4.1.3)', () => {
   });
 });
 
-describe('Cache-first ingestion (PRD 3.2.1)', () => {
+describe('Cache-first ingestion', () => {
   it('serves a catalog hit without calling any external API', async () => {
     const fetchSpy = stubFetch();
     mockSql([
@@ -109,11 +109,11 @@ describe('Cache-first ingestion (PRD 3.2.1)', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.book.id).toBe(42);
-    // The rate-limit protection the PRD asks for
+    // Protects the outside services' rate limits
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('maps the existing global row instead of inserting a duplicate book (Req 4.2.1)', async () => {
+  it('maps the existing global row instead of inserting a duplicate book', async () => {
     stubFetch();
     mockSql([
       [SHELF_LOOKUP, shelfOwnedByOwner],
@@ -176,7 +176,7 @@ describe('Cache-first ingestion (PRD 3.2.1)', () => {
     expect(res.body.fallbackToManual).toBe(true);
   });
 
-  it('falls back to manual entry when no provider resolves the ISBN (NFR 5.3)', async () => {
+  it('falls back to manual entry when no provider resolves the ISBN', async () => {
     stubFetch({ totalItems: 0, items: [] });
     mockSql([
       [SHELF_LOOKUP, shelfOwnedByOwner],

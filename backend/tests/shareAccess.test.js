@@ -1,9 +1,9 @@
 /**
- * Authorization matrix coverage for the social sharing pipeline (PRD 3.2.2, 4.3).
+ * Authorization matrix coverage for the social sharing pipeline.
  *
  * The rule under test: a shelf is reachable only by its owner or by an explicit
  * shelf_shares row, and 'view' scope must be blocked from every mutation at the
- * routing layer — not merely hidden in the UI (Req 4.3.2).
+ * routing layer — not merely hidden in the UI.
  */
 const request = require('supertest');
 const { app, mockSql, authCookie } = require('./helpers/testApp');
@@ -34,7 +34,7 @@ function sharedShelf(permission) {
   ];
 }
 
-describe('GET /api/bookshelves/:id read access (Req 4.3.1)', () => {
+describe('GET /api/bookshelves/:id read access', () => {
   const readHandlers = [
     [SHELF_DETAILS, [{ id: 100, name: 'Basement Tubs', description: null, created_at: null, owner_email: 'owner@library.com', owner_id: 1, is_wishlist: false }]],
     [SHELF_BOOKS, [{ mapping_id: 7, book_id: 3, title: 'Dune', physical_location: 'Plastic tub under workbench' }]],
@@ -58,7 +58,7 @@ describe('GET /api/bookshelves/:id read access (Req 4.3.1)', () => {
     expect(res.status).toBe(200);
     expect(res.body.accessRole).toBe('view');
     expect(res.body.isOwner).toBe(false);
-    // Req 4.3.2 explicitly grants viewers the physical location text
+    // Viewers are meant to see the physical location text
     expect(res.body.books[0].physical_location).toBe('Plastic tub under workbench');
   });
 
@@ -107,7 +107,7 @@ describe('GET /api/bookshelves/:id read access (Req 4.3.1)', () => {
   });
 });
 
-describe('View-only scope is blocked at the routing layer (Req 4.3.2)', () => {
+describe('View-only scope is blocked at the routing layer', () => {
   it('rejects an annotation update from a view-scope user', async () => {
     mockSql([
       [MAPPING_LOOKUP, [{ bookshelf_id: 100, book_id: 3, physical_location: 'Shelf A', notes: null, is_read: false }]],
@@ -185,7 +185,7 @@ describe('View-only scope is blocked at the routing layer (Req 4.3.2)', () => {
   });
 });
 
-describe('Collaborator scope grants writes but not ownership (Req 4.3.3)', () => {
+describe('Collaborator scope grants writes but not ownership', () => {
   it('allows a collaborator to update the physical location text', async () => {
     mockSql([
       [MAPPING_LOOKUP, [{ bookshelf_id: 100, book_id: 3, physical_location: 'Shelf A', notes: null, is_read: false }]],
@@ -221,7 +221,7 @@ describe('Collaborator scope grants writes but not ownership (Req 4.3.3)', () =>
     expect(updateParams[2]).toBe(false);
   });
 
-  it('accepts freeform unstructured location text (Req 4.2.3)', async () => {
+  it('accepts freeform unstructured location text', async () => {
     const freeform = 'Plastic storage tub under the basement workbench, behind the paint cans';
     let updateParams = null;
     mockSql([
@@ -340,7 +340,7 @@ describe('Cross-shelf reassignment checks the destination shelf', () => {
   });
 });
 
-describe('Share management is owner-only (Req 4.3)', () => {
+describe('Share management is owner-only', () => {
   it('lists shares for the owner', async () => {
     mockSql([
       [SHELF_LOOKUP, shelfOwnedByOwner],

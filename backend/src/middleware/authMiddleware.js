@@ -30,7 +30,7 @@ async function authenticateToken(req, res, next) {
 
     const dbUser = userRes.rows[0];
 
-    // Disabling guard: Check if account is disabled (Req 38)
+    // Disabling guard: Check if account is disabled
     if (dbUser.is_disabled) {
       console.log(`🔐 Blocked API access for disabled user ID ${dbUser.id}.`);
       res.clearCookie('token');

@@ -24,7 +24,7 @@ import { readJSON, writeJSON, removeSetting } from '../utils/storage';
  * mis-scan a matter of removing a row rather than undoing a write.
  */
 
-/** A shelf the backend would actually accept a write to (Req 4.3.2). */
+/** A shelf the backend would actually accept a write to. */
 const isWriteable = (shelf) => shelf.role === 'owner' || shelf.role === 'collaborator';
 
 /**

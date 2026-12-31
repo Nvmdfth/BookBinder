@@ -1,5 +1,5 @@
 /**
- * Filing a scan run into a shelf (Req 5.3).
+ * Filing a scan run into a shelf.
  *
  * The tray is the loop someone actually uses at a bookshelf: confirm volumes at
  * the camera, then file the whole run in one go. A crash on the last step files

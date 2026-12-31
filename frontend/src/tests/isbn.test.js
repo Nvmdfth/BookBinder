@@ -1,6 +1,6 @@
 /**
- * The scanner gates its haptic/acoustic success signal on these functions
- * (Req 4.1.3), so they must agree with the backend validator that guards ingestion.
+ * The scanner gates its haptic/acoustic success signal on these functions,
+ * so they must agree with the backend validator that guards ingestion.
  */
 import { describe, it, expect } from 'vitest';
 import { cleanISBN, isValidISBN, isValidISBN10, isValidISBN13 } from '../utils/isbn';

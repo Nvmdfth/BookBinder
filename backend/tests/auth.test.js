@@ -13,7 +13,7 @@ const ME_LOOKUP = /SELECT id, email, role, avatar_url, theme, palette FROM users
 const DISABLED_MESSAGE =
   'Public registration is currently disabled on this instance. Please contact your system administrator for access.';
 
-describe('GET /api/auth/registration-status (Req 4.4.2)', () => {
+describe('GET /api/auth/registration-status', () => {
   it('is reachable without a session, so the register view can decide what to render', async () => {
     mockSql([[SETTINGS_LOOKUP, [{ value: 'true' }]]]);
 
@@ -23,7 +23,7 @@ describe('GET /api/auth/registration-status (Req 4.4.2)', () => {
     expect(res.body.allowOpenRegistration).toBe(true);
   });
 
-  it('reports the locked state with the exact PRD fallback message', async () => {
+  it('reports the locked state with the exact fallback message', async () => {
     mockSql([[SETTINGS_LOOKUP, [{ value: 'false' }]]]);
 
     const res = await request(app).get('/api/auth/registration-status');
@@ -43,7 +43,7 @@ describe('GET /api/auth/registration-status (Req 4.4.2)', () => {
   });
 });
 
-describe('POST /api/auth/register switch enforcement (Req 4.4.1 / 4.4.4)', () => {
+describe('POST /api/auth/register switch enforcement', () => {
   it('returns 403 when allow_open_registration is false', async () => {
     mockSql([[SETTINGS_LOOKUP, [{ value: 'false' }]]]);
 
@@ -171,7 +171,7 @@ describe('POST /api/auth/login', () => {
     }];
   }
 
-  it('issues the session as an HttpOnly, SameSite cookie (NFR 5.4)', async () => {
+  it('issues the session as an HttpOnly, SameSite cookie', async () => {
     mockSql([
       [LOGIN_LOOKUP, await loginRows()],
       [WISHLIST_CHECK, [{ id: 5 }]],

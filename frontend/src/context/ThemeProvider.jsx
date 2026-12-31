@@ -19,7 +19,7 @@ export const PALETTES = [
 ];
 
 /**
- * Mirror the OS-level colour scheme preference (Req 4.1.2). Falls back to dark on
+ * Mirror the OS-level colour scheme preference. Falls back to dark on
  * engines without matchMedia support.
  */
 export function resolveSystemTheme() {

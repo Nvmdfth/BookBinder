@@ -95,7 +95,7 @@
   --accent-light: #e6e9fa;
 }
 [data-palette='indigo'][data-theme='dark'] {
-  --bg-primary: #121212; /* PRD Req 4.1.2 */
+  --bg-primary: #121212;
   --bg-secondary: #1e1e1e;
   --surface-raised: #1e1e1e;
   --rule: #35322c;

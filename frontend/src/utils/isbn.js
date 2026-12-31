@@ -1,5 +1,5 @@
 /**
- * ISBN normalization and checksum validation (Req 4.1.3)
+ * ISBN normalization and checksum validation
  *
  * Mirrors backend/src/utils/isbn.js. The scanner uses this to gate its success
  * signals: a decoded barcode that is not a valid ISBN must not trigger the

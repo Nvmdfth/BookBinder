@@ -87,7 +87,7 @@ ALTER TABLE books ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE user_books ADD COLUMN IF NOT EXISTS edits JSONB;
 
 -- 9. Migration: Add theme and palette columns to the users table safely
--- No theme means follow the device (PRD Req 4.1.2). Databases made before this
+-- No theme means follow the device. Databases made before this
 -- saved 'dark' for every new account, so the default is taken off those too.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS theme VARCHAR(50);
 ALTER TABLE users ALTER COLUMN theme DROP DEFAULT;

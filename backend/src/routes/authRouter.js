@@ -16,7 +16,7 @@ const REGISTRATION_DISABLED_MESSAGE =
   'Public registration is currently disabled on this instance. Please contact your system administrator for access.';
 
 /**
- * Resolve the allow_open_registration switch state (Req 4.4.1)
+ * Resolve the allow_open_registration switch state
  */
 async function isOpenRegistrationEnabled() {
   const settingsRes = await query(
@@ -26,7 +26,7 @@ async function isOpenRegistrationEnabled() {
 }
 
 /**
- * GET /api/auth/registration-status - Public switch probe (Req 4.4.2)
+ * GET /api/auth/registration-status - Public switch probe
  *
  * Unauthenticated by design: the registration view needs to know whether to render
  * its inputs or the locked fallback message before any credentials exist.
@@ -58,7 +58,7 @@ router.post('/register', async (req, res) => {
 
   try {
     // 1. Enforce admin switch check (allow_open_registration) BEFORE payload
-    // validation, so a disabled instance answers 403 regardless of body shape (Req 4.4.4)
+    // validation, so a disabled instance answers 403 regardless of body shape
     if (!await isOpenRegistrationEnabled()) {
       return res.status(403).json({ error: REGISTRATION_DISABLED_MESSAGE });
     }
@@ -121,7 +121,7 @@ router.post('/login', async (req, res) => {
 
     const user = userRes.rows[0];
 
-    // Check if account is disabled (Req 38)
+    // Check if account is disabled
     if (user.is_disabled) {
       return res.status(403).json({ error: 'Your account has been disabled by a system administrator. Please contact support.' });
     }

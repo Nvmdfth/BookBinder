@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Sync session on mount (Req 4.4.4 & NFR 5.4 HttpOnly cookie check)
+  // Sync session on mount
   useEffect(() => {
     async function checkSession() {
       try {

@@ -1,5 +1,5 @@
 /**
- * Static assertions over init.sql (PRD 4.2.2, 4.4.2).
+ * Static assertions over init.sql.
  *
  * initDb() replays this script on every boot, so the statements it contains have
  * to be safe to re-run against a populated database.
@@ -10,7 +10,7 @@ const path = require('path');
 const schema = fs.readFileSync(path.join(__dirname, '../src/db/init.sql'), 'utf8');
 const normalized = schema.replace(/\s+/g, ' ');
 
-describe('Foundational tables (Req 4.2.2)', () => {
+describe('Foundational tables', () => {
   it.each([
     'users',
     'books',
@@ -26,13 +26,13 @@ describe('Foundational tables (Req 4.2.2)', () => {
 });
 
 describe('Settings seeding is re-run safe', () => {
-  it('seeds allow_open_registration closed by default (Req 4.4.2)', () => {
+  it('seeds allow_open_registration closed by default', () => {
     expect(normalized).toMatch(/\('allow_open_registration', 'false'\)/);
   });
 
   it('does not overwrite existing settings values on re-seed', () => {
     // Regression guard: ON CONFLICT DO UPDATE reset the admin's registration
-    // toggle back to 'false' on every container restart (Req 4.4.3).
+    // toggle back to 'false' on every container restart.
     const seedBlock = normalized.match(/INSERT INTO system_settings[\s\S]*?;/)[0];
     expect(seedBlock).toMatch(/ON CONFLICT \(key\) DO NOTHING/i);
     expect(seedBlock).not.toMatch(/DO UPDATE/i);
@@ -40,15 +40,15 @@ describe('Settings seeding is re-run safe', () => {
 });
 
 describe('Data integrity constraints', () => {
-  it('deduplicates the global catalog on isbn (Req 4.2.1)', () => {
+  it('deduplicates the global catalog on isbn', () => {
     expect(normalized).toMatch(/isbn VARCHAR\(\d+\) UNIQUE NOT NULL/i);
   });
 
-  it('constrains roles to the two-tier RBAC model (PRD §2)', () => {
+  it('constrains roles to the two-tier RBAC model', () => {
     expect(normalized).toMatch(/CHECK \(role IN \('user', 'admin'\)\)/i);
   });
 
-  it('constrains share scopes to view and collaborator (Req 4.2.2)', () => {
+  it('constrains share scopes to view and collaborator', () => {
     expect(normalized).toMatch(/CHECK \(permission IN \('view', 'collaborator'\)\)/i);
   });
 
@@ -56,7 +56,7 @@ describe('Data integrity constraints', () => {
     expect(normalized).toMatch(/UNIQUE \(bookshelf_id, shared_with_user_id\)/i);
   });
 
-  it('stores physical_location as unbounded free text (Req 4.2.3)', () => {
+  it('stores physical_location as unbounded free text', () => {
     expect(normalized).toMatch(/physical_location TEXT/i);
   });
 
@@ -75,7 +75,7 @@ describe('Migrations are additive', () => {
     }
   });
 
-  it('leaves the theme of a new account unset, so it follows the device (Req 4.1.2)', () => {
+  it('leaves the theme of a new account unset, so it follows the device', () => {
     expect(normalized).toMatch(/ADD COLUMN IF NOT EXISTS theme VARCHAR\(50\);/);
     expect(normalized).toMatch(/ALTER COLUMN theme DROP DEFAULT/);
   });

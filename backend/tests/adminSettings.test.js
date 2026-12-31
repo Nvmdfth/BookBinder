@@ -1,5 +1,5 @@
 /**
- * Administrative governance coverage (PRD §2 matrix, 4.4.3).
+ * Administrative governance coverage.
  *
  * Every /api/settings route sits behind requireAdmin; the admin console toggle
  * and the account auditing tools must be unreachable to a standard user.
@@ -18,7 +18,7 @@ const UPDATE_ROLE = /UPDATE users SET role/;
 const UPDATE_PASSWORD = /UPDATE users SET password_hash/;
 const DELETE_USER = /DELETE FROM users WHERE id/;
 
-describe('Admin guard on /api/settings (PRD §2)', () => {
+describe('Admin guard on /api/settings', () => {
   const cases = [
     ['get', '/api/settings'],
     ['put', '/api/settings'],
@@ -70,7 +70,7 @@ describe('Admin guard on /api/settings (PRD §2)', () => {
   });
 });
 
-describe('Registration switch management (Req 4.4.3)', () => {
+describe('Registration switch management', () => {
   it('returns the settings dictionary to an admin', async () => {
     mockSql([[ALL_SETTINGS, [
       { key: 'allow_open_registration', value: 'false' },
@@ -117,7 +117,7 @@ describe('Registration switch management (Req 4.4.3)', () => {
   });
 });
 
-describe('Global catalog index cleaning (PRD §2 admin-only)', () => {
+describe('Global catalog index cleaning (admin only)', () => {
   it('lists orphaned catalog rows with a count', async () => {
     mockSql([[ORPHAN_LIST, [{ id: 1, isbn: '9780306406157', title: 'Unreferenced' }]]], { authenticatedAs: 'admin' });
 
@@ -139,7 +139,7 @@ describe('Global catalog index cleaning (PRD §2 admin-only)', () => {
   });
 });
 
-describe('User account auditing (PRD §2 admin-only)', () => {
+describe('User account auditing (admin only)', () => {
   it('returns accounts with inventory counts and no password hashes', async () => {
     mockSql([[USERS_AUDIT, [
       { id: 1, email: 'owner@library.com', role: 'user', is_disabled: false, bookshelf_count: '3', book_count: '17' },

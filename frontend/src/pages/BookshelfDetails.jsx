@@ -188,7 +188,7 @@ export default function BookshelfDetails() {
   const [editNotes, setEditNotes] = useState('');
   const [editDetails, setEditDetails] = useState({});
 
-  // Wildcard Search Forms State (Req 1.2 Search)
+  // Wildcard Search Forms State
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -458,7 +458,7 @@ export default function BookshelfDetails() {
       const data = await res.json();
 
       if (res.status === 404 && data.fallbackToManual) {
-        // Ingestion fail redirect fallback prefilled (Req 5.3). A UPC is a
+        // Ingestion fail redirect fallback prefilled. A UPC is a
         // product code, not a book identifier, so it is carried as a barcode to
         // learn rather than prefilled into the ISBN field.
         const isUpc = data.barcodeType === 'upc';

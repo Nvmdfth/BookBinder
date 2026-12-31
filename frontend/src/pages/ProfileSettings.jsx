@@ -293,7 +293,7 @@ export default function ProfileSettings() {
         </div>
       </div>
 
-      {/* 🚀 Bulk Catalog Ingestion Card (Req 1.3 Bulk Import) */}
+      {/* 🚀 Bulk Catalog Ingestion Card */}
       <div style={styles.bulkImportCard} className="card">
         <h2 style={styles.cardTitle}>Import books</h2>
         <div style={styles.bulkImportContent}>

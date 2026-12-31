@@ -1,5 +1,5 @@
 /**
- * Req 4.1.2 — the dark palettes must satisfy WCAG AA (4.5:1) for regular
+ * The dark palettes must satisfy WCAG AA (4.5:1) for regular
  * structural typography. This parses the real stylesheet rather than a copy, so
  * a future palette edit that dips below the threshold fails here.
  */
@@ -43,7 +43,7 @@ function readPaletteBlock(palette, theme) {
 const PALETTES = ['indigo', 'lavender', 'emerald', 'sunset', 'cyberpunk'];
 const AA_NORMAL_TEXT = 4.5;
 
-describe('Dark theme palettes meet WCAG AA (Req 4.1.2)', () => {
+describe('Dark theme palettes meet WCAG AA', () => {
   it.each(PALETTES)('%s declares every text and surface token', (palette) => {
     const tokens = readPaletteBlock(palette, 'dark');
 
@@ -70,7 +70,7 @@ describe('Dark theme palettes meet WCAG AA (Req 4.1.2)', () => {
 
 describe('Light theme palettes meet WCAG AA for primary and secondary text', () => {
   // text-muted in light mode is decorative placeholder styling and is not held
-  // to the structural-typography bar the PRD sets for the dark palettes.
+  // to the structural-typography bar set for the dark palettes.
   describe.each(PALETTES)('%s light palette', (palette) => {
     const tokens = readPaletteBlock(palette, 'light');
 
@@ -123,11 +123,11 @@ describe('Danger text is legible on every surface it labels', () => {
   });
 });
 
-describe('Dark surface colours follow the PRD guidance', () => {
+describe('Dark surface colours stay off pure black', () => {
   it('uses the specified true off-black for the default palette', () => {
     const tokens = readPaletteBlock('indigo', 'dark');
 
-    // Req 4.1.2 names #121212 explicitly to reduce night-time eyestrain
+    // #121212 is chosen to reduce night-time eyestrain
     expect(tokens['bg-primary'].toLowerCase()).toBe('#121212');
   });
 
