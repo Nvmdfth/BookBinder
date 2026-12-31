@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -55,6 +56,14 @@ export function AuthProvider({ children }) {
       throw new Error(data.error || 'Registration failed.');
     }
 
+    return data;
+  };
+
+  /** Make an account with an invite link. The server signs them in as it does. */
+  const joinWithInvite = async (token, email, password) => {
+    const data = await api('/api/invites/join', { method: 'POST', body: { token, email, password } });
+    setUser(data.user);
+    setIsAuthenticated(true);
     return data;
   };
 
@@ -145,6 +154,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        joinWithInvite,
         logout,
         updateProfile,
         updateAvatarUrl,

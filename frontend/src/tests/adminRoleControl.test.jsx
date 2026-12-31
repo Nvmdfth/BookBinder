@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -47,13 +47,11 @@ beforeEach(() => {
     if (u.includes('/api/admin/tokens')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
     }
-    if (u.includes('/users') && !options.method) {
+    if (u.includes('/users') && (options.method || 'GET') === 'GET') {
       return Promise.resolve({ ok: true, json: () => Promise.resolve(USERS) });
     }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
   });
-
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -65,63 +63,64 @@ const renderConsole = () =>
     </MemoryRouter>
   );
 
-describe('Role control discoverability', () => {
-  it('offers a control that says it promotes, without needing a hover', async () => {
-    renderConsole();
-
-    expect(
-      await screen.findByRole('button', { name: /make .*admin|promote/i })
-    ).toBeInTheDocument();
-  });
-
-  it('offers the reverse for an existing administrator', async () => {
-    renderConsole();
-
-    expect(
-      await screen.findByRole('button', { name: /remove admin|demote/i })
-    ).toBeInTheDocument();
-  });
-});
+const manage = async (email) => userEvent.click(await screen.findByRole('button', { name: `Manage ${email}` }));
+const calls = (part, method) => fetch.mock.calls.filter(([u, o]) => String(u).includes(part) && (o?.method || 'GET') === method);
 
 describe('Changing a role', () => {
-  it('confirms first, then calls the role endpoint with the new role', async () => {
+  // getByText matches rendered text only: this control once went unnoticed
+  // because its words were in a tooltip.
+  it('says in words what it does, for either kind of account', async () => {
     renderConsole();
-
-    await userEvent.click(await screen.findByRole('button', { name: /make .*admin|promote/i }));
-
-    expect(window.confirm).toHaveBeenCalled();
-
-    await waitFor(() => {
-      const call = global.fetch.mock.calls.find(([u, o]) => String(u).includes('/role') && o?.method === 'PUT');
-      expect(call).toBeTruthy();
-      expect(JSON.parse(call[1].body)).toEqual({ role: 'admin' });
-    });
+    await manage('plain@library.com');
+    expect(screen.getByText('Make admin')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await manage('other-admin@library.com');
+    expect(screen.getByText('Remove admin')).toBeInTheDocument();
   });
 
-  it('does nothing when the confirmation is declined', async () => {
-    window.confirm.mockReturnValue(false);
+  it('asks first, then saves the new role', async () => {
     renderConsole();
+    await manage('plain@library.com');
+    await userEvent.click(screen.getByText('Make admin'));
+    expect(calls('/role', 'PUT')).toHaveLength(0);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Make admin' }));
+    await waitFor(() => expect(calls('/users/3/role', 'PUT')).toHaveLength(1));
+    expect(JSON.parse(calls('/role', 'PUT')[0][1].body)).toEqual({ role: 'admin' });
+    expect(await screen.findByText('plain@library.com is now an admin.')).toBeInTheDocument();
+  });
 
-    await userEvent.click(await screen.findByRole('button', { name: /make .*admin|promote/i }));
+  it('does nothing when the answer is no', async () => {
+    renderConsole();
+    await manage('plain@library.com');
+    await userEvent.click(screen.getByText('Make admin'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls('/role', 'PUT')).toHaveLength(0);
+  });
 
-    const call = global.fetch.mock.calls.find(([u, o]) => String(u).includes('/role') && o?.method === 'PUT');
-    expect(call).toBeUndefined();
+  it('offers nothing on your own account', async () => {
+    renderConsole();
+    await screen.findByRole('button', { name: 'Manage plain@library.com' });
+    expect(screen.queryByRole('button', { name: 'Manage admin@library.com' })).not.toBeInTheDocument();
   });
 });
 
-describe('The label is visible, not just a tooltip', () => {
-  it('renders the promote action as readable text on the page', async () => {
+describe('Letting people in', () => {
+  it('makes an invite link with the code after the #, where servers do not log it', async () => {
     renderConsole();
-
-    // getByText matches rendered text nodes only. A title attribute satisfies
-    // getByRole's accessible-name lookup but is invisible until hovered, which
-    // is exactly how this control went unnoticed.
-    expect(await screen.findByText(/make admin/i)).toBeInTheDocument();
+    const real = fetch.getMockImplementation();
+    fetch.mockImplementation((u, o = {}) => (u === '/api/invites' && o.method === 'POST'
+      ? Promise.resolve({ ok: true, json: async () => ({ token: 'abc', expires_at: '2027-01-07T00:00:00Z' }) }) : real(u, o)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Invite someone' }));
+    expect(await screen.findByLabelText('Send them this link')).toHaveValue(`${window.location.origin}/invite#abc`);
   });
 
-  it('renders the demote action as readable text too', async () => {
+  it('hands out a reset link instead of choosing their password', async () => {
     renderConsole();
-
-    expect(await screen.findByText(/remove admin/i)).toBeInTheDocument();
+    const real = fetch.getMockImplementation();
+    fetch.mockImplementation((u, o = {}) => (String(u).endsWith('/reset-link')
+      ? Promise.resolve({ ok: true, json: async () => ({ token: 'xyz' }) }) : real(u, o)));
+    await manage('plain@library.com');
+    await userEvent.click(screen.getByText('Make a password reset link'));
+    expect(await screen.findByLabelText('Send this to plain@library.com')).toHaveValue(`${window.location.origin}/reset#xyz`);
   });
 });

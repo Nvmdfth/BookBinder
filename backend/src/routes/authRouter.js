@@ -1,10 +1,11 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const { isLongEnough, TOO_SHORT } = require('../utils/password');
 const { query } = require('../db/db');
-const { authenticateToken, JWT_SECRET } = require('../middleware/authMiddleware');
-const { sessionCookieAttributes, sessionCookieOptions } = require('../utils/sessionCookie');
+const { authenticateToken } = require('../middleware/authMiddleware');
+const { sessionCookieAttributes } = require('../utils/sessionCookie');
+const { startSession, ensureUserWishlist, publicUser } = require('../utils/session');
+const { canSendEmail } = require('../services/mailer');
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ router.get('/registration-status', async (req, res) => {
     return res.json({
       allowOpenRegistration: open,
       message: open ? null : REGISTRATION_DISABLED_MESSAGE,
+      canEmailReset: canSendEmail(),
     });
   } catch (error) {
     console.error('Registration Status Route Error:', error);
@@ -127,32 +129,14 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password credentials.' });
     }
 
-    // 3. Generate password signature for revocation check
-    const pwdSig = user.password_hash.slice(-10);
-
-    // 4. Generate JWT payload with 30-day token
-    const token = jwt.sign(
-      { userId: user.id, role: user.role, pwdSig },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
-
-    // 5. Deliver Cookie (30 days lifespan persistent)
-    res.cookie('token', token, sessionCookieOptions(req));
+    startSession(req, res, user);
 
     // Seed the default wishlist shelf if missing on login!
     await ensureUserWishlist(user.id);
 
     return res.json({
       message: 'Login successful.',
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        avatarUrl: user.avatar_url,
-        theme: user.theme,
-        palette: user.palette,
-      }
+      user: publicUser(user),
     });
 
   } catch (error) {
@@ -170,28 +154,6 @@ router.post('/logout', (req, res) => {
   res.clearCookie('token', sessionCookieAttributes(req));
   return res.json({ message: 'Session closed successfully.' });
 });
-
-/**
- * Helper: Ensure each user has a default system Wishlist shelf (Req 1.2 Wishlist)
- */
-async function ensureUserWishlist(userId) {
-  try {
-    const checkWishlist = await query(
-      'SELECT id FROM bookshelves WHERE user_id = $1 AND is_wishlist = TRUE',
-      [userId]
-    );
-    if (checkWishlist.rows.length === 0) {
-      console.log(`✨ Seeding default Wishlist bookshelf for user ID: ${userId}...`);
-      await query(
-        `INSERT INTO bookshelves (user_id, name, description, is_wishlist)
-         VALUES ($1, 'Wishlist', 'My personal reading wishlist for books I want to read.', TRUE)`,
-        [userId]
-      );
-    }
-  } catch (err) {
-    console.error('⚠️ Failed to seed/verify Wishlist bookshelf:', err);
-  }
-}
 
 /**
  * GET /api/auth/me - Verify Current Session
@@ -263,14 +225,7 @@ router.post('/impersonate/:userId', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Cannot impersonate a disabled user account.' });
     }
 
-    const pwdSig = targetUser.password_hash.slice(-10);
-    const token = jwt.sign(
-      { userId: targetUser.id, impersonatorId: adminId, pwdSig },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
-
-    res.cookie('token', token, sessionCookieOptions(req));
+    startSession(req, res, targetUser, { impersonatorId: adminId });
 
     await ensureUserWishlist(targetUser.id);
 
@@ -314,14 +269,7 @@ router.post('/unimpersonate', authenticateToken, async (req, res) => {
     }
 
     const adminUser = adminRes.rows[0];
-    const pwdSig = adminUser.password_hash.slice(-10);
-    const token = jwt.sign(
-      { userId: adminUser.id, pwdSig },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
-
-    res.cookie('token', token, sessionCookieOptions(req));
+    startSession(req, res, adminUser);
 
     return res.json({
       message: 'Returned to main profile.',

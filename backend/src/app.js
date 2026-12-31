@@ -11,6 +11,8 @@ const bookshelfRouter = require('./routes/bookshelfRouter');
 const bookRouter = require('./routes/bookRouter');
 const copiesRouter = require('./routes/copiesRouter');
 const shareRouter = require('./routes/shareRouter');
+const inviteRouter = require('./routes/inviteRouter');
+const { router: passwordResetRouter } = require('./routes/passwordResetRouter');
 const settingsRouter = require('./routes/settingsRouter');
 const { createAuthLimiter, createAdminLimiter } = require('./middleware/rateLimit');
 const apiTokenRouter = require('./routes/apiTokenRouter');
@@ -71,12 +73,15 @@ function createApp() {
   const authLimiter = createAuthLimiter();
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/register', authLimiter);
+  app.use('/api/invites/join', authLimiter);
+  app.use('/api/password-reset', authLimiter, passwordResetRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/users', userRouter);
   app.use('/api/bookshelves', bookshelfRouter);
   app.use('/api/books', bookRouter);
   app.use('/api/copies', copiesRouter);
   app.use('/api/shares', shareRouter);
+  app.use('/api/invites', inviteRouter);
   app.use('/api/settings', settingsRouter);
   // Mounted ahead of the less-specific /api/admin router so this more
   // specific path always wins the match.

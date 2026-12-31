@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import Ask from '../components/Ask';
 import BarcodeScanner from '../components/BarcodeScanner';
 import BookVolume from '../components/BookVolume';
+import LinkBox from '../components/LinkBox';
 import Modal from '../components/Modal';
 import PageHeader, { Foil } from '../components/PageHeader';
 import PlaceField from '../components/PlaceField';
@@ -9,13 +11,14 @@ import SelectBar from '../components/SelectBar';
 import ShelfRail from '../components/ShelfRail';
 import { MiniShelf } from '../components/Spine';
 import Toast from '../components/Toast';
+import { api } from '../utils/api';
 import { ean13Path } from '../utils/barcode';
 import { seedOf } from '../utils/binding';
 import { usePlaces } from '../utils/usePlaces';
 import { readSetting, writeSetting } from '../utils/storage';
 import { filterBooks, sortBooks, locationsOf, hasPlace, NO_PLACE } from '../utils/shelf';
 import {
-  AlertTriangle, Check, ChevronRight, LayoutGrid, Library, List, MapPin, MoreHorizontal,
+  AlertTriangle, Check, ChevronRight, LayoutGrid, Library, Link2, List, LogOut, MapPin, MoreHorizontal,
   Pencil, Plus, ScanBarcode, Search, Share2, Trash2, X,
 } from 'lucide-react';
 
@@ -145,7 +148,7 @@ export default function BookshelfDetails() {
   const [editingMapping, setEditingMapping] = useState(null); // Mapping row to edit annotations
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null); // 'add' | 'more'
-  const [asking, setAsking] = useState(null); // { title, text, label, run } awaiting a yes
+  const [asking, setAsking] = useState(null); // the question awaiting a yes, as Ask takes it
   const [shelfForm, setShelfForm] = useState(null); // { name, description } while editing the shelf
   
   // Sharing management state
@@ -153,6 +156,7 @@ export default function BookshelfDetails() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePerm, setInvitePerm] = useState('view');
   const [shareLoading, setShareLoading] = useState(false);
+  const [shareLink, setShareLink] = useState(null);
 
   // Manual Creation Forms State
   const [manualTitle, setManualTitle] = useState('');
@@ -818,6 +822,26 @@ export default function BookshelfDetails() {
     }
   };
 
+  const handleLeaveShelf = async () => {
+    try {
+      await api(`/api/shares/leave/${id}`, { method: 'POST' });
+      navigate('/');
+    } catch (err) {
+      setScanMessage({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleMakeLink = async () => {
+    setShareLoading(true);
+    try {
+      setShareLink(await api('/api/invites', { method: 'POST', body: { bookshelfId: Number(id), permission: invitePerm } }));
+    } catch (err) {
+      setScanMessage({ type: 'error', text: err.message });
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
   const handleDeleteShelf = async () => {
     try {
       const res = await fetch(`/api/bookshelves/${id}/delete`, { method: 'POST' });
@@ -964,11 +988,9 @@ export default function BookshelfDetails() {
         backLabel={isList ? 'Back to library' : 'Back to the shelf'}
         actions={isList && (
           <>
-            {shelf.isOwner && (
-              <button type="button" className="icon-btn" onClick={() => setOpenMenu('more')} aria-label="Shelf options">
-                <MoreHorizontal size={22} />
-              </button>
-            )}
+            <button type="button" className="icon-btn" onClick={() => setOpenMenu('more')} aria-label="Shelf options">
+              <MoreHorizontal size={22} />
+            </button>
             {isCollaborator && (
               <button type="button" className="btn btn-primary" onClick={() => setOpenMenu('add')}>
                 <Plus size={20} />
@@ -1410,12 +1432,33 @@ export default function BookshelfDetails() {
 
       {openMenu === 'more' && (
         <Modal onClose={() => setOpenMenu(null)} title={`${shelf.name} options`} width="440px">
-          <button type="button" className="menu-row" onClick={() => { setOpenMenu(null); setIsShareModalOpen(true); }}>
-            <Share2 size={22} aria-hidden="true" />
-            <span>Share this shelf</span>
-          </button>
+          {shelf.isOwner ? (
+            <button type="button" className="menu-row" onClick={() => { setOpenMenu(null); setIsShareModalOpen(true); }}>
+              <Share2 size={22} aria-hidden="true" />
+              <span>Share this shelf</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="menu-row menu-row-danger"
+              onClick={() => {
+                setOpenMenu(null);
+                setAsking({
+                  title: 'Leave this shelf?',
+                  text: `${shelf.name} will disappear from your library. Any books you added stay on it. ${shelf.ownerEmail} can share it with you again.`,
+                  label: 'Leave shelf',
+                  keep: 'Stay',
+                  danger: true,
+                  onYes: handleLeaveShelf,
+                });
+              }}
+            >
+              <LogOut size={22} aria-hidden="true" />
+              <span>Leave this shelf</span>
+            </button>
+          )}
           {/* The server refuses both of these for the built-in wishlist */}
-          {!shelf.isWishlist && (
+          {shelf.isOwner && !shelf.isWishlist && (
             <>
               <button
                 type="button"
@@ -1439,7 +1482,9 @@ export default function BookshelfDetails() {
                       ? `${shelf.name} and the ${countBooks(shelf.books.length)} on it will be removed from your library, with their locations and notes. This cannot be undone.`
                       : `${shelf.name} is empty. This cannot be undone.`,
                     label: 'Delete shelf',
-                    run: handleDeleteShelf,
+                    keep: 'Keep',
+                    danger: true,
+                    onYes: handleDeleteShelf,
                   });
                 }}
               >
@@ -1451,17 +1496,7 @@ export default function BookshelfDetails() {
         </Modal>
       )}
 
-      {asking && (
-        <Modal onClose={() => setAsking(null)} title={asking.title} width="440px">
-          <p style={{ marginBottom: 20 }}>{asking.text}</p>
-          <div className="form-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setAsking(null)}>Keep</button>
-            <button type="button" className="btn btn-danger" onClick={() => { setAsking(null); asking.run(); }}>
-              {asking.label}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {asking && <Ask {...asking} onClose={() => setAsking(null)} />}
 
       {shelfForm && (
         <Modal onClose={() => setShelfForm(null)} title="Edit shelf" busy={actionLoading}>
@@ -1560,42 +1595,56 @@ export default function BookshelfDetails() {
       )}
 
       {isShareModalOpen && shelf.isOwner && (
-        <Modal onClose={() => setIsShareModalOpen(false)} title="Share this shelf" busy={shareLoading}>
-          <form onSubmit={handleInviteShare}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="share-email">Their email</label>
+        <Modal onClose={() => { setIsShareModalOpen(false); setShareLink(null); }} title="Share this shelf" busy={shareLoading}>
+          <fieldset style={styles.picks} disabled={shareLoading}>
+            <legend className="form-label">What they can do</legend>
+            {[
+              ['view', 'Look', 'See the books, places and notes'],
+              ['collaborator', 'Edit', 'Add, change and remove books too'],
+            ].map(([value, label, hint]) => (
+              <label key={value} className="pick">
+                <input
+                  type="radio"
+                  name="share-permission"
+                  value={value}
+                  checked={invitePerm === value}
+                  onChange={() => { setInvitePerm(value); setShareLink(null); }}
+                />
+                <span><strong>{label}</strong><span>{hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
+
+          {shareLink ? (
+            <LinkBox
+              link={`${window.location.origin}/invite#${shareLink.token}`}
+              label="Send them this link"
+              hint={shareLink.canJoin
+                ? 'It works for one person, for a week. They can make an account with it if they need one.'
+                : 'It works for one person, for a week. They need a BookBinder account already.'}
+              shareText={`Have a look at my shelf: ${shelf.name}`}
+            />
+          ) : (
+            <button type="button" className="btn btn-primary btn-block" onClick={handleMakeLink} disabled={shareLoading}>
+              <Link2 size={20} aria-hidden="true" />
+              <span>Make a link to send</span>
+            </button>
+          )}
+
+          <form onSubmit={handleInviteShare} style={{ marginTop: 26 }}>
+            <label className="form-label" htmlFor="share-email">Or type the email of someone already here</label>
+            <div style={{ display: 'flex', gap: 10 }}>
               <input
                 id="share-email"
                 type="email"
                 className="form-input"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="They need a BookBinder account"
                 required
                 disabled={shareLoading}
               />
+              <button type="submit" className="btn btn-secondary" disabled={shareLoading}>Share</button>
             </div>
-            <fieldset style={styles.picks} disabled={shareLoading}>
-              <legend className="form-label">What they can do</legend>
-              {[
-                ['view', 'Look', 'See the books, places and notes'],
-                ['collaborator', 'Edit', 'Add, change and remove books too'],
-              ].map(([value, label, hint]) => (
-                <label key={value} className="pick">
-                  <input
-                    type="radio"
-                    name="share-permission"
-                    value={value}
-                    checked={invitePerm === value}
-                    onChange={() => setInvitePerm(value)}
-                  />
-                  <span><strong>{label}</strong><span>{hint}</span></span>
-                </label>
-              ))}
-            </fieldset>
-            <button type="submit" className="btn btn-primary btn-block" disabled={shareLoading}>
-              {shareLoading ? 'Sharing…' : 'Share'}
-            </button>
           </form>
 
           {shares.length > 0 && <h3 style={{ marginTop: 28 }}>People with access</h3>}
@@ -1615,7 +1664,9 @@ export default function BookshelfDetails() {
                   title: 'Stop sharing?',
                   text: `${p.email} will no longer see ${shelf.name}.`,
                   label: 'Stop sharing',
-                  run: () => handleRemoveShare(p.id),
+                  keep: 'Keep sharing',
+                  danger: true,
+                  onYes: () => handleRemoveShare(p.id),
                 })}
               >
                 Remove

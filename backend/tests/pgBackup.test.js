@@ -188,78 +188,70 @@ describe('dumpDatabase', () => {
 });
 
 describe('restoreDatabase', () => {
-  it('restores under a single transaction so a bad archive rolls back', async () => {
-    const child = fakeChild();
-    spawn.mockReturnValue(child);
+  beforeEach(() => spawn.mockReset());
 
+  /** pg_restore first, then psql. Each finishes on the next tick, so the promise can move on. */
+  const twoSteps = () => {
+    const [reader, writer] = [fakeChild(), fakeChild()];
+    spawn.mockReturnValueOnce(reader).mockReturnValueOnce(writer);
+    const sent = [];
+    writer.stdin.on('data', (chunk) => sent.push(chunk));
+    const finish = (child, code, out = '') => {
+      child.stdout.end(out);
+      setImmediate(() => child.emit('close', code));
+    };
+    return { reader, writer, finish, sent: () => Buffer.concat(sent).toString() };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('clears everything and reloads as one unit, so a bad archive changes nothing', async () => {
+    const { reader, writer, finish, sent } = twoSteps();
     const promise = restoreDatabase(Buffer.from('archive'));
-    child.emit('close', 0);
+    finish(reader, 0, 'CREATE TABLE public.users ();');
+    await settle();
+    finish(writer, 0);
     await promise;
 
-    const [command, args] = spawn.mock.calls[0];
-    expect(command).toBe('pg_restore');
-    expect(args).toEqual(expect.arrayContaining(['--clean', '--if-exists', '--single-transaction']));
+    expect(spawn.mock.calls.map(([command]) => command)).toEqual(['pg_restore', 'psql']);
+    expect(spawn.mock.calls[1][1]).toEqual(expect.arrayContaining(['--single-transaction', 'ON_ERROR_STOP=1']));
+    expect(sent()).toMatch(/DROP TABLE public\.%I CASCADE[\s\S]*CREATE TABLE public\.users/);
   });
 
-  it('writes the archive to stdin rather than a temp file', async () => {
-    const child = fakeChild();
+  it('feeds the archive in directly rather than through a temp file', async () => {
+    const { reader, writer, finish } = twoSteps();
     const written = [];
-    child.stdin.on('data', (chunk) => written.push(chunk));
-    spawn.mockReturnValue(child);
-
+    reader.stdin.on('data', (chunk) => written.push(chunk));
     const promise = restoreDatabase(Buffer.from('archive-bytes'));
-    child.emit('close', 0);
+    finish(reader, 0);
+    await settle();
+    finish(writer, 0);
     await promise;
-
     expect(Buffer.concat(written)).toEqual(Buffer.from('archive-bytes'));
   });
 
-  it('rejects with stderr when pg_restore exits non-zero', async () => {
-    const child = fakeChild();
-    spawn.mockReturnValue(child);
-
+  it('never reaches the database when the archive cannot be read', async () => {
+    const { reader, finish } = twoSteps();
     const promise = restoreDatabase(Buffer.from('corrupt'));
-    child.stderr.end('pg_restore: error: did not find magic string in file header');
-    // Same stderr-delivery race as pg_dump's equivalent test above.
-    await new Promise((resolve) => setImmediate(resolve));
-    child.emit('close', 1);
-
+    reader.stderr.end('pg_restore: error: did not find magic string in file header');
+    finish(reader, 1);
     await expect(promise).rejects.toThrow(/magic string/);
+    expect(spawn).toHaveBeenCalledTimes(1);
   });
 
-  it('drains stdout so a chatty child does not hang on the unread pipe buffer', async () => {
-    // A fake PassThrough has no OS-level pipe buffer, so it can't reproduce the
-    // real hang (writing past ~64KB with nothing reading it blocks 'close'
-    // forever on a real ChildProcess). Assert the fix directly instead: stdout
-    // must be put into flowing mode so a real pipe never backs up.
-    const child = fakeChild();
-    const resumeSpy = jest.spyOn(child.stdout, 'resume');
-    spawn.mockReturnValue(child);
-
+  it('reports why the reload failed', async () => {
+    const { reader, writer, finish } = twoSteps();
     const promise = restoreDatabase(Buffer.from('archive'));
-    child.emit('close', 0);
-    await promise;
-
-    expect(resumeSpy).toHaveBeenCalled();
+    finish(reader, 0);
+    await settle();
+    writer.stderr.end('ERROR: out of space');
+    finish(writer, 3);
+    await expect(promise).rejects.toThrow(/out of space/);
   });
 
-  it('rejects rather than crashing the process on a stdout stream error', async () => {
-    const child = fakeChild();
-    spawn.mockReturnValue(child);
-
+  it.each(['stdout', 'stderr'])('rejects rather than crashing the process on a %s stream error', async (stream) => {
+    const { reader } = twoSteps();
     const promise = restoreDatabase(Buffer.from('archive'));
-    child.stdout.emit('error', Object.assign(new Error('read EPIPE'), { code: 'EPIPE' }));
-
-    await expect(promise).rejects.toThrow(/EPIPE/);
-  });
-
-  it('rejects rather than crashing the process on a stderr stream error', async () => {
-    const child = fakeChild();
-    spawn.mockReturnValue(child);
-
-    const promise = restoreDatabase(Buffer.from('archive'));
-    child.stderr.emit('error', Object.assign(new Error('read EPIPE'), { code: 'EPIPE' }));
-
+    reader[stream].emit('error', Object.assign(new Error('read EPIPE'), { code: 'EPIPE' }));
     await expect(promise).rejects.toThrow(/EPIPE/);
   });
 });

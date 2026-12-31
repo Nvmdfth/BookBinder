@@ -24,7 +24,8 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
+    // From the checked type, not the name: a "picture" called x.html would be served as a page
+    const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[file.mimetype] || '';
     cb(null, 'avatar-' + uniqueSuffix + ext);
   },
 });

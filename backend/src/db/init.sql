@@ -158,3 +158,32 @@ CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
 UPDATE books
    SET cover_image_url = regexp_replace(cover_image_url, '^http://', 'https://')
  WHERE cover_image_url LIKE 'http://%';
+
+-- 14. One-time links. Only the SHA-256 of each link's code is kept, as with
+-- api_tokens, so nobody reading the database can use one.
+--
+-- An invite lets one person in while sign-up is closed, puts a shelf in front
+-- of them, or both.
+CREATE TABLE IF NOT EXISTS invites (
+    id SERIAL PRIMARY KEY,
+    token_hash VARCHAR(64) UNIQUE NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    bookshelf_id INTEGER REFERENCES bookshelves(id) ON DELETE CASCADE,
+    permission VARCHAR(50) CHECK (permission IN ('view', 'collaborator')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    used_at TIMESTAMP WITH TIME ZONE,
+    used_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    id SERIAL PRIMARY KEY,
+    token_hash VARCHAR(64) UNIQUE NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Off unless an administrator says otherwise: closing sign-up would mean little
+-- if every member could let people in anyway.
+INSERT INTO system_settings (key, value) VALUES ('allow_member_invites', 'false') ON CONFLICT (key) DO NOTHING;

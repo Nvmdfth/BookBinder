@@ -1,7 +1,7 @@
 # ==========================================
 # Stage 1: Build the React Frontend SPA
 # ==========================================
-FROM node:18-alpine AS frontend-builder
+FROM node:22-alpine3.23 AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy dependencies manifest
@@ -15,7 +15,7 @@ RUN npm run build
 # ==========================================
 # Stage 2: Final Production Express Host
 # ==========================================
-FROM node:18-alpine AS final-runner
+FROM node:22-alpine3.23 AS final-runner
 WORKDIR /app/backend
 
 # Set production context
@@ -26,7 +26,8 @@ ENV NODE_ENV=production
 # The pg npm driver speaks the wire protocol only; producing and reading a
 # --format=custom archive needs pg_dump/pg_restore themselves. The major
 # version must match the postgres:16-alpine server in docker-compose.yml —
-# pg_restore refuses an archive from a newer major.
+# pg_restore refuses an archive from a newer major. Alpine drops old majors, so
+# the base image is pinned to a release that still packages this one.
 RUN apk add --no-cache postgresql16-client
 
 # Copy backend dependencies manifest

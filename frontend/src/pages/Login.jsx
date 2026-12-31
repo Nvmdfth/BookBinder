@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
 import { AlertCircle } from 'lucide-react';
 import AuthCard from '../components/AuthCard';
@@ -11,6 +11,7 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const from = useLocation().state?.from || '/';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,7 +20,7 @@ export default function Login() {
 
     try {
       await login(email, password);
-      navigate('/');
+      navigate(from, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -78,6 +79,7 @@ export default function Login() {
         <button type="submit" className="btn btn-primary" style={styles.submitBtn} disabled={loading}>
           <span>{loading ? 'Signing in…' : 'Sign In'}</span>
         </button>
+        <p style={{ ...styles.footer, marginTop: 8 }}><Link to="/reset">Forgot your password?</Link></p>
       </form>
     </AuthCard>
   );

@@ -43,6 +43,14 @@ services:
       RATE_LIMIT_AUTH_MAX: ${RATE_LIMIT_AUTH_MAX:-10}
       RATE_LIMIT_ADMIN_MAX: ${RATE_LIMIT_ADMIN_MAX:-60}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      # Optional email, for password resets. Nothing is sent unless all of
+      # APP_URL, SMTP_HOST and SMTP_FROM are set.
+      APP_URL: ${APP_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       NODE_ENV: production
     volumes:
       # Persistent storage volume for user avatar image uploads

@@ -56,13 +56,13 @@ async function authenticateToken(req, res, next) {
         'SELECT id, email, role, is_disabled FROM users WHERE id = $1',
         [decoded.impersonatorId]
       );
-      if (impRes.rows.length > 0 && impRes.rows[0].role === 'admin' && !impRes.rows[0].is_disabled) {
-        req.user.impersonator = {
-          id: impRes.rows[0].id,
-          email: impRes.rows[0].email,
-          role: impRes.rows[0].role,
-        };
+      const admin = impRes.rows[0];
+      // Someone who is no longer an admin does not get to keep the session they borrowed
+      if (!admin || admin.role !== 'admin' || admin.is_disabled) {
+        res.clearCookie('token');
+        return res.status(401).json({ error: 'Your admin access has ended. Please sign in again.' });
       }
+      req.user.impersonator = { id: admin.id, email: admin.email, role: admin.role };
     }
 
     next();

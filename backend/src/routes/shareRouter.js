@@ -121,6 +121,25 @@ router.post('/:bookshelfId', async (req, res, next) => {
 });
 
 /**
+ * POST /api/shares/leave/:bookshelfId - Give up a shelf someone shared
+ *
+ * Books added while helping stay with the shelf.
+ */
+router.post('/leave/:bookshelfId', async (req, res) => {
+  try {
+    const left = await query(
+      'DELETE FROM shelf_shares WHERE bookshelf_id = $1 AND shared_with_user_id = $2',
+      [Number.parseInt(req.params.bookshelfId, 10) || 0, req.user.id]
+    );
+    if (left.rowCount === 0) return res.status(404).json({ error: 'That shelf is not shared with you.' });
+    return res.json({ message: 'You left the shelf.' });
+  } catch (error) {
+    console.error('Leave Shelf Error:', error);
+    return res.status(500).json({ error: 'Could not leave that shelf.' });
+  }
+});
+
+/**
  * DELETE /api/shares/remove/:shareId - Revoke sharing access (Owner Only)
  */
 router.post('/remove/:shareId', async (req, res) => {

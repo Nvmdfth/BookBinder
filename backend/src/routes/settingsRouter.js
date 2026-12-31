@@ -2,9 +2,19 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { query, withTransaction } = require('../db/db');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
+const { createResetLink } = require('./passwordResetRouter');
 const { isLongEnough, TOO_SHORT } = require('../utils/password');
 
 const router = express.Router();
+
+/** The switches an administrator can set, and what each may hold. */
+const ON_OFF = ['true', 'false'];
+const SWITCHES = {
+  allow_open_registration: ON_OFF,
+  allow_member_invites: ON_OFF,
+  enable_google_books: ON_OFF,
+  enable_open_library: ON_OFF,
+};
 
 // Enforce auth and admin-only access globally to system settings routes
 router.use(authenticateToken);
@@ -47,8 +57,7 @@ router.put('/', async (req, res) => {
     for (const key of keys) {
       const valStr = String(updates[key]);
       
-      // Safety constraint check on parameters
-      if (['allow_open_registration', 'enable_google_books', 'enable_open_library'].includes(key)) {
+      if (Object.hasOwn(SWITCHES, key) && SWITCHES[key].includes(valStr)) {
         await query(
           'UPDATE system_settings SET value = $1, updated_at = NOW() WHERE key = $2',
           [valStr, key]
@@ -255,6 +264,25 @@ router.put('/users/:userId/reset-password', async (req, res) => {
   } catch (error) {
     console.error('Admin Password Reset Error:', error);
     return res.status(500).json({ error: 'Internal server error executing password reset.' });
+  }
+});
+
+/**
+ * POST /api/settings/users/:userId/reset-link - A one-time link for them to choose a password
+ *
+ * Kinder than setting one for them: the administrator never learns it, and
+ * nothing changes until they use it.
+ */
+router.post('/users/:userId/reset-link', async (req, res) => {
+  const targetUserId = parseInt(req.params.userId, 10);
+  if (isNaN(targetUserId)) return res.status(400).json({ error: 'Invalid user ID.' });
+  try {
+    const found = await query('SELECT email FROM users WHERE id = $1', [targetUserId]);
+    if (found.rows.length === 0) return res.status(404).json({ error: 'That account no longer exists.' });
+    return res.status(201).json({ token: await createResetLink(targetUserId, 24 * 60) });
+  } catch (error) {
+    console.error('Reset Link Error:', error);
+    return res.status(500).json({ error: 'Could not make a reset link.' });
   }
 });
 

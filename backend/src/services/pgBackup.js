@@ -59,10 +59,13 @@ function describeSpawnError(binary, error) {
  * exercise the cap without allocating a real 256MB buffer.
  */
 function dumpDatabase({ maxBytes = MAX_ARCHIVE_BYTES } = {}) {
+  return capture('pg_dump', [...connectionArgs(), '--format=custom', '--no-owner'], { maxBytes });
+}
+
+/** Run a program, feed it `input`, and resolve everything it printed once it has succeeded. */
+function capture(binary, args, { input, maxBytes = MAX_ARCHIVE_BYTES } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn('pg_dump', [...connectionArgs(), '--format=custom', '--no-owner'], {
-      env: childEnv(),
-    });
+    const child = spawn(binary, args, { env: childEnv() });
 
     const chunks = [];
     let size = 0;
@@ -91,7 +94,7 @@ function dumpDatabase({ maxBytes = MAX_ARCHIVE_BYTES } = {}) {
       if (closeCode === 0) {
         resolve(Buffer.concat(chunks));
       } else {
-        reject(new Error(stderr.trim() || `pg_dump exited with code ${closeCode}.`));
+        reject(new Error(stderr.trim() || `${binary} exited with code ${closeCode}.`));
       }
     };
 
@@ -111,7 +114,7 @@ function dumpDatabase({ maxBytes = MAX_ARCHIVE_BYTES } = {}) {
     });
 
     child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', (error) => fail(describeSpawnError('pg_dump', error)));
+    child.on('error', (error) => fail(describeSpawnError(binary, error)));
 
     // 'error' on a stream with no listener throws, taking down the whole
     // process rather than just failing this request. The size-cap path above
@@ -125,63 +128,42 @@ function dumpDatabase({ maxBytes = MAX_ARCHIVE_BYTES } = {}) {
       closeCode = code;
       tryFinish();
     });
+
+    if (input !== undefined) {
+      // EPIPE is expected if the child refuses the input and exits early; the
+      // close handler already owns that failure and reports the real stderr.
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
   });
 }
+
+/** Everything the app keeps is a table in public. Sequences and indexes go with their tables. */
+const CLEAR = `DO $clear$ DECLARE t record; BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('DROP TABLE public.%I CASCADE', t.tablename);
+  END LOOP;
+END $clear$;
+`;
 
 /**
  * Replace the database from an archive.
  *
- * --single-transaction is the load-bearing flag: without it a malformed archive
- * leaves the database half-dropped, recoverable only from another backup. With
- * it, any failure rolls back and the existing data is untouched.
+ * pg_restore --clean drops only the tables the archive knows about, so a newer
+ * table pointing at one of them blocked every older backup. Instead the archive
+ * is turned into SQL, and that runs after clearing everything.
+ *
+ * The SQL is read out in full first, so a damaged archive is refused before
+ * anything is touched, and --single-transaction with ON_ERROR_STOP means any
+ * later failure leaves the existing data as it was.
  */
-function restoreDatabase(archive) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      'pg_restore',
-      [...connectionArgs(), '--clean', '--if-exists', '--single-transaction', '--no-owner'],
-      { env: childEnv() }
-    );
-
-    let stderr = '';
-    let settled = false;
-
-    const fail = (error) => {
-      if (settled) return;
-      settled = true;
-      reject(error);
-    };
-
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', (error) => fail(describeSpawnError('pg_restore', error)));
-
-    // 'error' on a stream with no listener throws and takes down the process
-    // instead of just failing this request — the same hazard as dumpDatabase.
-    child.stdout.on('error', (error) => fail(error));
-    child.stderr.on('error', (error) => fail(error));
-
-    // Nothing reads stdout: pg_restore writes little there, but on Node the
-    // 'close' event on the child never fires while a stdio pipe sits unread
-    // once the child writes past the OS pipe buffer (~64KB). Left unread,
-    // that means the promise never settles, the HTTP request never responds,
-    // and because --single-transaction has already issued its DROPs, every
-    // table is pinned under an ACCESS EXCLUSIVE lock until this process is
-    // killed by hand. Draining it (and discarding the bytes) is what lets
-    // 'close' fire normally.
-    child.stdout.resume();
-
-    // EPIPE is expected if the child rejects the archive and exits early; the
-    // close handler already owns that failure and reports the real stderr.
-    child.stdin.on('error', () => {});
-    child.stdin.end(archive);
-
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      if (code === 0) return resolve();
-      reject(new Error(stderr.trim() || `pg_restore exited with code ${code}.`));
-    });
-  });
+async function restoreDatabase(archive) {
+  const sql = await capture('pg_restore', ['--no-owner', '-f', '-'], { input: archive, maxBytes: 4 * MAX_ARCHIVE_BYTES });
+  await capture(
+    'psql',
+    [...connectionArgs(), '-X', '-q', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', '-'],
+    { input: Buffer.concat([Buffer.from(CLEAR), sql]) }
+  );
 }
 
 module.exports = { dumpDatabase, restoreDatabase, MAX_ARCHIVE_BYTES };

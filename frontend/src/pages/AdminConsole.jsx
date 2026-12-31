@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
-import Modal from '../components/Modal';
+import AccountsCard from '../components/AccountsCard';
+import Toast from '../components/Toast';
 import PageHeader from '../components/PageHeader';
 import BackupCard from '../components/BackupCard';
 import {
@@ -69,7 +70,6 @@ export default function AdminConsole() {
     enable_open_library: 'true',
   });
 
-  const [users, setUsers] = useState([]);
   const [orphanData, setOrphanData] = useState({ count: 0, orphans: [] });
   
   const [loading, setLoading] = useState(true);
@@ -77,12 +77,7 @@ export default function AdminConsole() {
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
-  // User Management Modals State
-  const [resettingUser, setResettingUser] = useState(null); // User currently selected for password reset
-  const [resetPasswordVal, setResetPasswordVal] = useState('');
-  const [copiedSuccess, setCopiedSuccess] = useState(false);
-  const [deletingUser, setDeletingUser] = useState(null); // User currently selected for deletion
-  const [deleteEmailConfirm, setDeleteEmailConfirm] = useState('');
+  const [message, setMessage] = useState(null);
 
   const fetchAdminData = async () => {
     try {
@@ -98,14 +93,6 @@ export default function AdminConsole() {
         const orphansData = await orphansRes.json();
         setOrphanData(orphansData);
       }
-
-      // 3. Fetch accounts list (returns bookshelf and physical book counts!) (Req 38)
-      const usersRes = await fetch('/api/settings/users');
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setUsers(usersData);
-      }
-
     } catch (err) {
       setError(err.message);
     } finally {
@@ -135,119 +122,6 @@ export default function AdminConsole() {
       setSettings(data.settings);
       setSuccessMsg(`System switch "${key}" updated successfully.`);
       setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  // Toggle user active/disabled status (Req 38 / 4.3 disabled)
-  const handleToggleUserStatus = async (targetUser) => {
-    if (targetUser.id === currentUser.id) return; // Safeguard
-
-    const newDisabledState = !targetUser.is_disabled;
-    try {
-      const res = await fetch(`/api/settings/users/${targetUser.id}/disable`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_disabled: newDisabledState }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update user status.');
-
-      setUsers((prev) =>
-        prev.map((u) => (u.id === targetUser.id ? { ...u, is_disabled: newDisabledState } : u))
-      );
-      setSuccessMsg(`Status updated successfully: "${targetUser.email}" is now ${newDisabledState ? 'disabled' : 'active'}.`);
-      setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  // Toggle user role between user and admin (Req 38 promotion)
-  const handleToggleUserRole = async (targetUser) => {
-    if (targetUser.id === currentUser.id) return; // Safeguard
-
-    const newRole = targetUser.role === 'admin' ? 'user' : 'admin';
-    const confirmMsg = newRole === 'admin' 
-      ? `Promote "${targetUser.email}" to Administrator?` 
-      : `Demote "${targetUser.email}" to standard user?`;
-
-    if (!confirm(confirmMsg)) return;
-
-    try {
-      const res = await fetch(`/api/settings/users/${targetUser.id}/role`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: newRole }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update user role.');
-
-      setUsers((prev) =>
-        prev.map((u) => (u.id === targetUser.id ? { ...u, role: newRole } : u))
-      );
-      setSuccessMsg(`Role updated successfully: "${targetUser.email}" is now an ${newRole}.`);
-      setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  // Generate secure random password helper (Req 38)
-  const generateRandomPassword = () => {
-    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-    let pass = 'BB-';
-    for (const n of crypto.getRandomValues(new Uint32Array(12))) pass += chars[n % chars.length];
-    setResetPasswordVal(pass);
-  };
-
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    if (!resettingUser || !resetPasswordVal.trim()) return;
-
-    try {
-      const res = await fetch(`/api/settings/users/${resettingUser.id}/reset-password`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: resetPasswordVal }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Password reset failed.');
-
-      setSuccessMsg(`Password reset successfully for "${resettingUser.email}". Active sessions revoked.`);
-      setTimeout(() => setSuccessMsg(null), 4000);
-      
-      // Auto copy credentials popup
-      navigator.clipboard.writeText(resetPasswordVal).catch(() => {});
-      setCopiedSuccess(true);
-      setTimeout(() => setCopiedSuccess(false), 2000);
-
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  const handleDeleteUser = async (e) => {
-    e.preventDefault();
-    if (!deletingUser || deleteEmailConfirm.trim().toLowerCase() !== deletingUser.email) return;
-
-    try {
-      const res = await fetch(`/api/settings/users/${deletingUser.id}`, {
-        method: 'DELETE',
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'User deletion failed.');
-
-      setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
-      setDeletingUser(null);
-      setDeleteEmailConfirm('');
-      setSuccessMsg(`Deleted ${deletingUser.email}.`);
-      setTimeout(() => setSuccessMsg(null), 4000);
     } catch (err) {
       alert(err.message);
     }
@@ -437,315 +311,11 @@ export default function AdminConsole() {
 
         <BackupCard />
 
-        {/* 👥 User Account audits & management console (v1.1) */}
-        <div style={{ ...styles.card, flex: '1 1 100%' }} className="card">
-          <h2 style={styles.cardTitle}>
-            <Users size={20} style={{ color: 'var(--accent-color)' }} />
-            <span>Accounts</span>
-          </h2>
-          
-          <div style={styles.tableWrapper}>
-            <table style={styles.table} className="stack-table">
-              <thead>
-                <tr>
-                  <th style={styles.th}>Email Address</th>
-                  <th style={styles.th}>System Role</th>
-                  <th style={styles.th}>Physical Inventory</th>
-                  <th style={styles.th}>Account Status</th>
-                  <th style={{ ...styles.th, textAlign: 'right' }}>Administration Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => {
-                  const isSelf = u.id === currentUser.id;
-                  return (
-                    <tr key={u.id} style={styles.tr}>
-                      {/* Email and avatar */}
-                      <td style={styles.td}>
-                        <div style={styles.tableUserEmail}>
-                          {u.avatar_url ? (
-                            <img src={u.avatar_url} alt="" style={styles.tableAvatarImg} />
-                          ) : (
-                            <div style={styles.tableAvatarFallback}>{u.email.slice(0, 2).toUpperCase()}</div>
-                          )}
-                          <div style={styles.userTableEmailBlock}>
-                            <span style={styles.tableEmailText}>{u.email}</span>
-                            {isSelf && <span style={styles.selfLabel}>Current User</span>}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Role & promoting triggers */}
-                      <td style={styles.td}>
-                        <div style={styles.roleBlock}>
-                          <span style={{
-                            ...styles.roleBadge,
-                            backgroundColor: u.role === 'admin' ? 'var(--accent-light)' : 'var(--bg-primary)',
-                            color: u.role === 'admin' ? 'var(--accent-color)' : 'var(--text-secondary)',
-                            border: '1px solid var(--rule)'
-                          }}>
-                            {u.role}
-                          </span>
-                          {/* Labelled rather than icon-only: granting administrator
-                              rights is not an action anyone should have to discover
-                              by hovering a 14px glyph. */}
-                          {!isSelf && (
-                            <button
-                              style={styles.roleToggleBtn}
-                              onClick={() => handleToggleUserRole(u)}
-                              title={u.role === 'admin' ? 'Demote to standard user' : 'Promote to administrator'}
-                            >
-                              <ShieldCheck size={13} />
-                              <span>{u.role === 'admin' ? 'Remove admin' : 'Make admin'}</span>
-                            </button>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 📍 Physical inventory statistics (Req 38 / 4.2.1 Metadata Summary) */}
-                      <td style={styles.td}>
-                        <div style={styles.statsCol}>
-                          <span style={styles.statsPill}>
-                            <Library size={12} />
-                            <span>{u.bookshelf_count} shelves</span>
-                          </span>
-                          <span style={{ ...styles.statsPill, backgroundColor: 'color-mix(in srgb, var(--success-color) 9%, transparent)', color: 'var(--success-color)' }}>
-                            <BookOpen size={12} />
-                            <span>{u.book_count} books</span>
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Status switches (Active vs. Disabled) */}
-                      <td style={styles.td}>
-                        {u.is_disabled ? (
-                          <span style={{ ...styles.statusBadge, ...styles.badgeDisabled }}>Disabled</span>
-                        ) : (
-                          <span style={{ ...styles.statusBadge, ...styles.badgeActive }}>Active</span>
-                        )}
-                      </td>
-
-                      {/* interactive user management console */}
-                      <td style={{ ...styles.td, textAlign: 'right' }}>
-                        <div style={styles.actionsCell}>
-                          {isSelf ? (
-                            <span style={styles.shieldedLabel}>Shielded</span>
-                          ) : (
-                            <>
-                              {/* Impersonate User */}
-                              <button
-                                className="btn btn-secondary"
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  padding: '4px 10px',
-                                  fontSize: '0.8rem',
-                                  marginRight: '6px',
-                                }}
-                                onClick={() => handleImpersonateUser(u)}
-                                disabled={u.is_disabled}
-                                title={u.is_disabled ? 'Cannot impersonate disabled user' : `Impersonate ${u.email}`}
-                              >
-                                <LogIn size={14} />
-                                <span>Impersonate</span>
-                              </button>
-
-                              {/* Enable/Disable Toggle */}
-                              <button
-                                style={{
-                                  ...styles.actionIconBtn,
-                                  color: u.is_disabled ? 'var(--success-color)' : 'var(--warning-color)'
-                                }}
-                                onClick={() => handleToggleUserStatus(u)}
-                                title={u.is_disabled ? 'Enable Account' : 'Disable Account'}
-                              >
-                                {u.is_disabled ? <UserCheck size={18} /> : <UserMinus size={18} />}
-                              </button>
-
-                              {/* Reset Password */}
-                              <button
-                                style={{ ...styles.actionIconBtn, color: 'var(--accent-color)' }}
-                                onClick={() => {
-                                  setResettingUser(u);
-                                  setResetPasswordVal('');
-                                }}
-                                title="Reset User Password"
-                              >
-                                <Key size={18} />
-                              </button>
-
-                              {/* Cascade Delete User */}
-                              <button
-                                style={{ ...styles.actionIconBtn, color: 'var(--danger-text)' }}
-                                onClick={() => {
-                                  setDeletingUser(u);
-                                  setDeleteEmailConfirm('');
-                                }}
-                                title="Permanently Delete User"
-                              >
-                                <Trash2 size={18} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AccountsCard me={currentUser} onViewAs={handleImpersonateUser} say={setMessage} />
       </div>
 
-      {/* 🗝️ Password Reset Modal Overlay */}
-      {resettingUser && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalCard} className="card">
-            <div style={styles.modalHeader}>
-              <h3 style={styles.modalTitle}>Password Reset Console</h3>
-              <button style={styles.closeModalBtn} onClick={() => setResettingUser(null)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleResetPassword} style={styles.modalForm}>
-              <div style={styles.warningSummaryRow}>
-                <Key size={18} style={{ color: 'var(--accent-color)' }} />
-                <span>Resetting password for: <strong>{resettingUser.email}</strong></span>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label className="form-label">New Password</label>
-                <div style={styles.pwdInputRow}>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={resetPasswordVal}
-                    onChange={(e) => setResetPasswordVal(e.target.value)}
-                    placeholder="At least 10 characters"
-                    minLength={10}
-                    required
-                    style={{ flex: 1 }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={generateRandomPassword}
-                    style={styles.genBtn}
-                  >
-                    Generate Random
-                  </button>
-                </div>
-              </div>
-
-              {copiedSuccess && (
-                <div style={styles.copiedBanner}>
-                  <Copy size={14} />
-                  <span>New password copied to clipboard!</span>
-                </div>
-              )}
-
-              <div style={styles.modalActions}>
-                <button type="button" className="btn btn-secondary" onClick={() => setResettingUser(null)}>
-                  Close
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Confirm Password Reset
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {deletingUser && (
-        <DeleteAccount
-          user={deletingUser}
-          confirmEmail={deleteEmailConfirm}
-          onConfirmEmail={setDeleteEmailConfirm}
-          onSubmit={handleDeleteUser}
-          onDisable={() => { handleToggleUserStatus(deletingUser); setDeletingUser(null); }}
-          onClose={() => setDeletingUser(null)}
-        />
-      )}
+      <Toast message={message} onDismiss={(shown) => setMessage((now) => (now === shown ? null : now))} />
     </div>
-  );
-}
-
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-
-/** Says exactly what goes and what stays before an account is deleted. */
-function DeleteAccount({ user, confirmEmail, onConfirmEmail, onSubmit, onDisable, onClose }) {
-  const [preview, setPreview] = useState(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let stale = false;
-    fetch(`/api/settings/users/${user.id}/deletion-preview`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('preview failed'))))
-      .then((data) => { if (!stale) setPreview(data); })
-      .catch(() => { if (!stale) setFailed(true); });
-    return () => { stale = true; };
-  }, [user.id]);
-
-  return (
-    <Modal onClose={onClose} title="Delete this account?">
-      <form onSubmit={onSubmit}>
-        <p style={{ marginBottom: 14, overflowWrap: 'anywhere' }}><strong>{user.email}</strong></p>
-
-        <div aria-live="polite" style={{ marginBottom: 18 }}>
-          {failed && <p role="alert">Could not check what would be deleted. Close this and try again.</p>}
-          {!failed && !preview && <p className="text-muted">Checking what would be deleted…</p>}
-          {preview && (
-            <ul style={{ paddingLeft: 20, display: 'grid', gap: 6 }}>
-              <li>
-                <strong>Deleted for good:</strong> {count(preview.shelves, 'shelf', 'shelves')} and the {count(preview.books, 'book')} on them
-                {preview.added_by_others > 0 && `, including ${count(preview.added_by_others, 'book')} other people added`}.
-              </li>
-              {preview.people_losing_access > 0 && (
-                <li>{count(preview.people_losing_access, 'person', 'people')} will lose shelves shared with them.</li>
-              )}
-              {preview.kept_for_others > 0 && (
-                <li><strong>Kept:</strong> {count(preview.kept_for_others, 'book')} they added to other people&apos;s shelves.</li>
-              )}
-            </ul>
-          )}
-        </div>
-
-        {!user.is_disabled && (
-          <p className="text-muted" style={{ marginBottom: 18 }}>
-            To stop them signing in without deleting anything,{' '}
-            <button type="button" className="text-btn" onClick={onDisable}>disable the account</button> instead.
-          </p>
-        )}
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="delete-email">Type their email to confirm</label>
-          <input
-            id="delete-email"
-            type="text"
-            className="form-input"
-            value={confirmEmail}
-            onChange={(e) => onConfirmEmail(e.target.value)}
-            autoComplete="off"
-            required
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Keep account</button>
-          <button
-            type="submit"
-            className="btn btn-danger"
-            disabled={!preview || confirmEmail.trim().toLowerCase() !== user.email}
-          >
-            Delete account
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthProvider';
 import { ThemeProvider, useTheme } from './context/ThemeProvider';
 import Layout from './components/Layout';
@@ -10,6 +10,8 @@ import CssBaseline from '@mui/material/CssBaseline';
 // Pages
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Invite from './pages/Invite';
+import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import BookshelfDetails from './pages/BookshelfDetails';
 import ProfileSettings from './pages/ProfileSettings';
@@ -70,11 +72,13 @@ export function AdminRoute({ children }) {
  */
 function PublicRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
+  // Signing in part way through something, such as an invite, goes back to it
+  const from = useLocation().state?.from;
 
   if (loading) return null;
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={from || '/'} replace />;
   }
 
   return children;
@@ -218,6 +222,10 @@ export default function App() {
                   </PublicRoute>
                 } 
               />
+
+              {/* Links people are sent. Open to everyone, signed in or not */}
+              <Route path="/invite" element={<Invite />} />
+              <Route path="/reset" element={<ResetPassword />} />
 
               {/* Protected Workspace Layouts */}
               <Route 

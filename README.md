@@ -46,6 +46,7 @@ Edit `.env` before the first boot. These values matter, and the app will not sta
 | `BOOKBINDER_ADMIN_EMAIL` / `_PASS` | Seeds the first administrator, and **only** on a genuinely empty database. See [Administrator Access](#-administrator-access). |
 | `GOOGLE_BOOKS_API_KEY` | Optional but recommended. Without it, wildcard searches hit Google's unauthenticated rate limit and start returning `429`. |
 | `TRUST_PROXY_HOPS` | How many reverse proxies sit in front of the app. `1` (the default) suits a Cloudflare Tunnel or a single nginx; use `0` when the port is reachable directly. Getting this wrong matters — see below. |
+| `APP_URL`, `SMTP_*` | Optional. The address people use, and an email account to send from, so they can reset their own passwords. Without them an admin makes reset links instead. |
 | `RATE_LIMIT_AUTH_MAX` / `_ADMIN_MAX` | Requests allowed per client IP per 15 minutes before a `429`. Defaults: 10 for `/api/auth/*`, 60 for `/api/admin/*`. |
 
 Then:
@@ -54,7 +55,7 @@ Then:
 docker compose up -d --build
 ```
 
-The app is at **http://localhost:5000** (change with `PORT`). Sign in with the admin credentials you just set. Open registration is **off** by default — turn it on in the admin console if you want others to sign themselves up.
+The app is at **http://localhost:5000** (change with `PORT`). Sign in with the admin credentials you just set. Open registration is **off** by default. To let someone in, use **Admin → Invite someone**, or share a shelf with a link: each link works once, for a week, even while sign-up is closed.
 
 ### A note on `TRUST_PROXY_HOPS`
 
@@ -220,7 +221,7 @@ Restoring replaces every row in the database. Alongside the file, the restore en
 
 **Restoring also rewrites `api_tokens`,** since that table is part of the dump like any other. Any token minted after the archive was taken — including, potentially, the very credential the automation used to call the restore endpoint — reverts to whatever tokens existed at backup time and stops working. If a scheduled backup job starts failing with `401` right after a restore, mint a fresh token from the console; this is expected, not a sign the restore went wrong.
 
-**A caveat on older backups:** restoring an archive taken before a schema change can fail. The restore drops the tables present in the archive before reloading them, and if a newer table (added since that backup) holds a foreign key into one of those tables, the drop is blocked and the restore aborts. This fails safe — the whole restore runs as one transaction, so a blocked drop rolls everything back and your current data is left untouched — but it does mean an old backup won't restore in place. The fix is to restore it into a fresh database instead.
+**Older backups restore too.** The restore clears the database and rebuilds it from the archive, then adds anything newer versions need. It all happens as one transaction, so if any part fails your current data is left as it was.
 
 ### API tokens are admin-equivalent secrets
 
