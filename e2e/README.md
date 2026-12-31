@@ -117,7 +117,6 @@ Two things worth knowing when reading its output:
 
 `BarcodeScanner.jsx` is not covered here. `html5-qrcode` negotiates its own
 `getUserMedia` stream, and Chromium's fake-camera flags do not drive it
-reliably. Scanner behaviour is best checked against a real camera — the
-`claude-in-chrome` skill drives an actual Chrome session and can do this.
+reliably. Scanner behaviour is best checked on a phone with a real camera.
 `frontend/src/tests/scannerTeardown.test.jsx` covers the teardown contract at
 the unit level in the meantime.

@@ -1,14 +1,12 @@
 # Database Backup & Restore Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Give BookBinder admins a `pg_dump` export and `pg_restore` import, reachable both from the admin console and from HTTP endpoints a scheduler can call on a timer.
 
 **Architecture:** A `pgBackup` service wraps `child_process.spawn` around the Postgres client binaries, which are added to the app image. Two routers under `/api/admin` expose export, restore and API token management. A new Bearer-token middleware sits in front of the existing cookie auth on those routes only, so automation gets a credential that survives password changes.
 
 **Tech Stack:** Node 18, Express 4, `pg` 8, multer 1.4 (already a dependency), jest 30 + supertest 7, React 18 + vite, vitest 4 + testing-library, Docker Compose with `postgres:16-alpine`.
 
-**Spec:** `docs/superpowers/specs/2026-08-20-database-backup-restore-design.md`
+**Spec:** `docs/specs/2026-08-20-database-backup-restore-design.md`
 
 ## Global Constraints
 

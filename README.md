@@ -225,7 +225,3 @@ Restoring replaces every row in the database. Alongside the file, the restore en
 ### API tokens are admin-equivalent secrets
 
 A token can download a backup containing every user's row, password hashes included, and can trigger a full restore. Treat it like an admin password: it's shown once at creation and never again, so store it somewhere durable immediately, and revoke it from the console the moment it's no longer needed.
-
----
-
-*Made with love by Antigravity.*
