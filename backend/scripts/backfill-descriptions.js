@@ -35,25 +35,24 @@ async function google(path) {
 }
 
 async function describe(book, on) {
-  const synthetic = /^(GOOGLE|OPENLIBRARY)-(.+)$/.exec(book.isbn);
+  // Search results with no ISBN are filed under the provider's own id, which
+  // cleanISBN has uppercased and stripped. That ruins Google's case-sensitive
+  // ids, so those go by title; OpenLibrary's survive it.
+  const work = /^OPENLIBRARY-?(OL\d+W)$/.exec(book.isbn);
+  const hasIsbn = /^\d{9}[\dX]$|^\d{13}$/.test(book.isbn);
 
-  if (synthetic && synthetic[1] === 'GOOGLE') {
-    const volume = on.google ? await google(`/${encodeURIComponent(synthetic[2])}`) : null;
-    return { text: cleanDescription(volume && volume.volumeInfo && volume.volumeInfo.description), from: 'google' };
+  if (work && on.openLibrary) {
+    const res = await fetch(`https://openlibrary.org/works/${work[1]}.json`, { signal: AbortSignal.timeout(8000) });
+    const text = res.ok ? cleanDescription((await res.json()).description) : null;
+    if (text) return { text, from: 'openlibrary' };
   }
-  if (synthetic) {
-    if (!on.openLibrary) return {};
-    const res = await fetch(`https://openlibrary.org/works/${encodeURIComponent(synthetic[2])}.json`, { signal: AbortSignal.timeout(8000) });
-    return { text: res.ok ? cleanDescription((await res.json()).description) : null, from: 'openlibrary' };
-  }
-  if (!/^\d{9}[\dX]$|^\d{13}$/.test(book.isbn)) return {};
 
-  if (on.google) {
+  if (hasIsbn && on.google) {
     const data = await google(`?q=isbn:${book.isbn}`);
     const match = ((data && data.items) || []).find((i) => i.volumeInfo && sameTitle(book.title, i.volumeInfo.title) && i.volumeInfo.description);
     if (match) return { text: cleanDescription(match.volumeInfo.description), from: 'google' };
   }
-  if (on.openLibrary) {
+  if (hasIsbn && on.openLibrary) {
     const text = await openLibraryDescription(book.isbn, book.title, 10000);
     if (text) return { text, from: 'openlibrary' };
   }

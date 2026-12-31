@@ -1426,7 +1426,7 @@ function BookSheet({ book, books, canEdit, onClose, onToggleRead, onEdit, onRemo
     ['Published', book.publication_date],
     // Stand-ins the server stores when it was told neither
     ['Publisher', book.publisher === 'Unknown Publisher' ? null : book.publisher],
-    ['ISBN', bars || /^MANUAL-/.test(book.isbn || '') ? null : book.isbn],
+    ['ISBN', bars || /^(MANUAL|GOOGLE|OPENLIBRARY)/.test(book.isbn || '') ? null : book.isbn],
   ].filter(([, v]) => v);
 
   return (
