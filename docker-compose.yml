@@ -62,6 +62,8 @@ services:
       # Scheduled backups. Point BACKUP_PATH at another disk if you have one:
       # a backup on the same disk goes with it.
       - ${BACKUP_PATH:-./backups}:/app/backend/backups
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     depends_on:
       db:
         condition: service_healthy
