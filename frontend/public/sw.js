@@ -26,7 +26,7 @@ async function keepApp(response) {
   if (before && (await before.text()) !== html) {
     await Promise.all((await cache.keys()).map((key) => cache.delete(key)));
   }
-  await Promise.all(files.map(async (file) => (await cache.match(file)) || cache.add(file)));
+  await Promise.all(files.map(async (file) => (await cache.match(file, { ignoreVary: true })) || cache.add(file)));
   await cache.put('/', response);
 }
 
@@ -44,7 +44,8 @@ self.addEventListener('activate', (event) => {
 /** Tell open pages whether the server can be reached. A phone can be online and still not reach a home server. */
 let offline = null;
 async function tell(now) {
-  if (now === offline) return;
+  // Repeated while offline: a page still opening misses the first one
+  if (!now && offline === false) return;
   offline = now;
   for (const client of await self.clients.matchAll()) client.postMessage({ offline: now });
 }
@@ -67,13 +68,12 @@ async function save(url, response, forPerson) {
   if (forPerson === person) await cache.put(url, copy);
 }
 
-/** Fetch each shelf once in a while, so one never opened here is still there offline. */
+/** Fetch who is signed in, then each shelf once in a while, so one never opened here is still there offline. */
 async function saveShelves(shelves, forPerson) {
   const cache = await caches.open(DATA);
-  for (const { id } of shelves) {
+  for (const url of ['/api/auth/me', ...shelves.map(({ id }) => `/api/bookshelves/${id}`)]) {
     if (forPerson !== person) return;
-    const url = `/api/bookshelves/${id}`;
-    const held = await cache.match(url);
+    const held = await cache.match(url, { ignoreVary: true });
     if (held && Date.now() - Number(held.headers.get(SAVED_AT)) < REFRESH_MS) continue;
     const res = await fetch(url).catch(() => null);
     if (!res) return;
@@ -101,7 +101,7 @@ async function read(event, url) {
   });
   asking.catch(() => {});
 
-  const held = keep && (await (await caches.open(DATA)).match(key));
+  const held = keep && (await (await caches.open(DATA)).match(key, { ignoreVary: true }));
   try {
     if (!held) return await asking;
     return await Promise.race([asking, new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), SLOW_MS))]);
@@ -134,12 +134,13 @@ async function page(event) {
     return res;
   } catch {
     tell(true);
-    return (await caches.match('/')) || Response.error();
+    return (await caches.match('/', { ignoreVary: true })) || Response.error();
   }
 }
 
 async function file(request) {
-  const held = await caches.match(request);
+  // The server varies answers by Origin, which a page's own scripts send and keepApp does not
+  const held = await caches.match(request, { ignoreVary: true });
   if (held) return held;
   const res = await fetch(request);
   if (res.ok) (await caches.open(APP)).put(request, res.clone());
