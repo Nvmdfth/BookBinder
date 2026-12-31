@@ -98,28 +98,27 @@ export default function Modal({
 
   return (
     <div
-      style={styles.overlay}
+      className="overlay"
       onClick={() => !busy && onClose()}
       role="presentation"
     >
       <div
         ref={panelRef}
-        className={`card card-in ${className}`.trim()}
-        style={{ ...styles.panel, maxWidth: width, ...style }}
+        className={`dialog ${className}`.trim()}
+        style={{ maxWidth: width, ...style }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy || (title ? headingId : undefined)}
       >
         {title && (
-          <header style={styles.header}>
+          <header className="dialog-head">
             <div style={{ minWidth: 0 }}>
               {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-              <h3 id={headingId} style={styles.title}>{title}</h3>
+              <h2 id={headingId}>{title}</h2>
             </div>
             <button
-              className="btn btn-ghost"
-              style={styles.close}
+              className="icon-btn"
               onClick={onClose}
               disabled={busy}
               aria-label="Close"
@@ -132,8 +131,7 @@ export default function Modal({
         {/* A title-less dialog still needs a way out that is not the Escape key */}
         {!title && (
           <button
-            className="btn btn-ghost"
-            style={styles.closeFloating}
+            className="icon-btn dialog-close-floating"
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
@@ -147,52 +145,3 @@ export default function Modal({
     </div>
   );
 }
-
-const styles = {
-  overlay: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(28, 20, 12, 0.6)',
-    zIndex: 200,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '20px',
-  },
-  panel: {
-    position: 'relative',
-    width: '100%',
-    maxHeight: '92vh',
-    overflowY: 'auto',
-    padding: '22px 26px 26px',
-    boxShadow: 'var(--shadow-lg)',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: '12px',
-    marginBottom: '10px',
-  },
-  title: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'var(--step-2)',
-    fontWeight: 600,
-    marginTop: '2px',
-  },
-  close: {
-    minHeight: '38px',
-    minWidth: '38px',
-    padding: '8px',
-    flex: 'none',
-  },
-  closeFloating: {
-    position: 'absolute',
-    top: '12px',
-    right: '12px',
-    zIndex: 2,
-    minHeight: '38px',
-    minWidth: '38px',
-    padding: '8px',
-  },
-};

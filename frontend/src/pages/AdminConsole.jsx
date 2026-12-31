@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
+import PageHeader from '../components/PageHeader';
 import BackupCard from '../components/BackupCard';
 import {
   ShieldAlert, Settings, Lock, Unlock, Trash2, Users,
@@ -298,10 +299,12 @@ export default function AdminConsole() {
 
   return (
     <div style={styles.consoleContainer}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Administrative Console</h1>
-        <p style={styles.subtitle}>Enforce system switches, manage accounts, audit physical metadata, and clean cache catalogs.</p>
-      </header>
+      <PageHeader
+        title="Admin"
+        subtitle="Accounts, lookups, stored book records and backups"
+        onBack={() => navigate('/profile')}
+        backLabel="Back to your account"
+      />
 
       {successMsg && (
         <div style={styles.successBanner}>
@@ -322,7 +325,7 @@ export default function AdminConsole() {
         <div style={styles.card} className="card">
           <h2 style={styles.cardTitle}>
             <Settings size={20} style={{ color: 'var(--accent-color)' }} />
-            <span>System Switches</span>
+            <span>Settings</span>
           </h2>
           
           <div style={styles.togglesList}>
@@ -366,7 +369,7 @@ export default function AdminConsole() {
         <div style={styles.card} className="card">
           <h2 style={styles.cardTitle}>
             <Database size={20} style={{ color: 'var(--success-color)' }} />
-            <span>Global Books Catalog Cache</span>
+            <span>Stored book records</span>
           </h2>
 
           <div style={styles.cleaningConsole}>
@@ -385,8 +388,8 @@ export default function AdminConsole() {
                 {orphanData.count}
               </span>
               <div>
-                <h4 style={styles.orphanCountTitle}>Orphaned Catalog Entries</h4>
-                <p style={styles.orphanCountDesc}>Cached records not physically mapped inside any user bookshelves.</p>
+                <h4 style={styles.orphanCountTitle}>Unused records</h4>
+                <p style={styles.orphanCountDesc}>Books looked up before that are on nobody's shelf now.</p>
               </div>
             </div>
 
@@ -439,11 +442,11 @@ export default function AdminConsole() {
         <div style={{ ...styles.card, flex: '1 1 100%' }} className="card">
           <h2 style={styles.cardTitle}>
             <Users size={20} style={{ color: 'var(--accent-color)' }} />
-            <span>Accounts User Audits & Controls</span>
+            <span>Accounts</span>
           </h2>
           
           <div style={styles.tableWrapper}>
-            <table style={styles.table}>
+            <table style={styles.table} className="stack-table">
               <thead>
                 <tr>
                   <th style={styles.th}>Email Address</th>
@@ -721,21 +724,6 @@ const styles = {
     gap: '32px',
     width: '100%',
   },
-  header: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  title: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'var(--step-4)',
-    fontWeight: 600,
-    letterSpacing: '-0.015em',
-  },
-  subtitle: {
-    color: 'var(--text-secondary)',
-    fontSize: '0.95rem',
-  },
   successBanner: {
     display: 'flex',
     alignItems: 'center',
@@ -766,8 +754,9 @@ const styles = {
   },
   card: {
     flex: 1,
-    minWidth: '320px',
-    padding: '30px',
+    flexBasis: '300px',
+    minWidth: 0,
+    padding: '22px 20px',
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
@@ -802,8 +791,6 @@ const styles = {
   toggleStatus: {
     marginTop: '10px',
     fontSize: '0.66rem',
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
   },
   toggleName: {
     fontSize: '0.95rem',
@@ -856,8 +843,6 @@ const styles = {
     fontSize: '0.85rem',
     fontWeight: '700',
     color: 'var(--text-secondary)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
   },
   previewList: {
     display: 'flex',
@@ -951,8 +936,6 @@ const styles = {
     fontSize: '0.8rem',
     fontWeight: '800',
     color: 'var(--text-muted)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
   },
   tr: {
     borderBottom: '1px solid var(--rule)',
@@ -998,7 +981,6 @@ const styles = {
     fontSize: '0.7rem',
     color: 'var(--accent-color)',
     fontWeight: '700',
-    letterSpacing: '0.02em',
   },
   shieldedLabel: {
     fontSize: '0.75rem',
@@ -1017,21 +999,20 @@ const styles = {
   roleBadge: {
     fontSize: '0.7rem',
     fontWeight: '850',
-    textTransform: 'uppercase',
     padding: '2px 8px',
     borderRadius: '4px',
-    letterSpacing: '0.05em',
   },
   roleToggleBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
-    padding: '3px 9px',
+    minHeight: '44px',
+    padding: '0 14px',
     borderRadius: '999px',
     border: '1px solid var(--rule)',
     background: 'transparent',
     color: 'var(--text-secondary)',
-    fontSize: '0.7rem',
+    fontSize: '0.875rem',
     fontWeight: 600,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
@@ -1042,9 +1023,11 @@ const styles = {
     border: 'none',
     color: 'var(--text-muted)',
     cursor: 'pointer',
-    padding: '4px',
+    minWidth: '44px',
+    minHeight: '44px',
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: '4px',
     transition: 'var(--transition-smooth)',
   },
@@ -1068,10 +1051,8 @@ const styles = {
   statusBadge: {
     fontSize: '0.7rem',
     fontWeight: '800',
-    textTransform: 'uppercase',
     padding: '4px 8px',
     borderRadius: '4px',
-    letterSpacing: '0.05em',
     width: 'fit-content',
     display: 'inline-block',
   },

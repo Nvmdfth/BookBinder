@@ -3,23 +3,18 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 
 /*
- * Design typography, self-hosted.
- *
- * The Card Catalog design calls for Spectral (bookish), Archivo (interface) and
- * Courier Prime (typed catalog metadata). These are pulled from @fontsource and
- * bundled by Vite as local woff2, so a self-hosted instance still needs no
- * network access — the previous system-face stacks stay in place as fallbacks.
+ * Typography, self-hosted. Instrument Sans carries the interface; the other
+ * four letter the drawn covers and spines. Bundled by Vite as local woff2, so a
+ * self-hosted instance needs no network access.
  */
-import '@fontsource/spectral/400.css';
-import '@fontsource/spectral/400-italic.css';
-import '@fontsource/spectral/500.css';
-import '@fontsource/spectral/600.css';
-import '@fontsource/archivo/400.css';
-import '@fontsource/archivo/500.css';
-import '@fontsource/archivo/600.css';
-import '@fontsource/archivo/700.css';
-import '@fontsource/courier-prime/400.css';
-import '@fontsource/courier-prime/700.css';
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/500.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
+import '@fontsource/bodoni-moda/600.css';
+import '@fontsource/josefin-sans/600.css';
+import '@fontsource/abril-fatface/400.css';
+import '@fontsource/oswald/600.css';
 
 import './index.css';
 

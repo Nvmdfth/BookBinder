@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
-import { LogIn, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import AuthCard from '../components/AuthCard';
 
 export default function Login() {
@@ -29,18 +29,16 @@ export default function Login() {
 
   return (
     <AuthCard
-      accession="BB · CARD 001 · BORROWER ACCESS"
       footer={
         <p style={styles.footer}>
           Need an account?{' '}
-          <Link to="/register" style={styles.footerLink}>Register here</Link>
+          <Link to="/register" style={styles.footerLink}>Create one</Link>
         </p>
       }
     >
       <form onSubmit={handleSubmit} style={styles.form}>
         <div style={styles.titleRow}>
           <h2 style={styles.title}>Sign In</h2>
-          <span className="stamp stamp-tilt stamp-muted">Members</span>
         </div>
 
         {error && (
@@ -51,7 +49,7 @@ export default function Login() {
         )}
 
         <div className="form-group">
-          <label className="form-label" htmlFor="login-email">Email Address</label>
+          <label className="form-label" htmlFor="login-email">Email</label>
           <input
             id="login-email"
             type="email"
@@ -65,22 +63,20 @@ export default function Login() {
         </div>
 
         <div className="form-group">
-          <label className="form-label" htmlFor="login-password">Account Password</label>
+          <label className="form-label" htmlFor="login-password">Password</label>
           <input
             id="login-password"
             type="password"
             className="form-input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
             required
             disabled={loading}
           />
         </div>
 
         <button type="submit" className="btn btn-primary" style={styles.submitBtn} disabled={loading}>
-          <LogIn size={18} />
-          <span>{loading ? 'Checking the register…' : 'Sign In'}</span>
+          <span>{loading ? 'Signing in…' : 'Sign In'}</span>
         </button>
       </form>
     </AuthCard>

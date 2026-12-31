@@ -11,11 +11,11 @@ const ThemeContext = createContext();
  * mirror the light-theme --accent-color in index.css.
  */
 export const PALETTES = [
-  { id: 'indigo', name: 'Library Buckram', primary: '#3a4a9f', secondary: '#55407f', desc: 'Indigo cloth, the classic lending-library binding' },
-  { id: 'lavender', name: 'Marbled Endpaper', primary: '#7a3f8f', secondary: '#a33b6b', desc: 'Violet and rose swirls from a hand-marbled sheet' },
-  { id: 'emerald', name: 'Morocco Green', primary: '#2f6b45', secondary: '#2c6360', desc: 'Deep green goatskin with a soft teal cast' },
-  { id: 'sunset', name: 'Foxed Calfskin', primary: '#9a5a17', secondary: '#8a5320', desc: 'Warm tan leather aged to amber' },
-  { id: 'cyberpunk', name: 'Crimson Cloth', primary: '#a02f36', secondary: '#85304c', desc: 'Oxblood red boards with a plum spine' }
+  { id: 'indigo', name: 'Library Buckram', primary: '#1c2b8f', secondary: '#ffb84d', desc: 'Deep blue with an amber ribbon' },
+  { id: 'lavender', name: 'Marbled Endpaper', primary: '#371344', secondary: '#ff6a48', desc: 'Aubergine with a coral ribbon' },
+  { id: 'emerald', name: 'Morocco Green', primary: '#0d4a3e', secondary: '#ffd24a', desc: 'Dark green with a gold ribbon' },
+  { id: 'sunset', name: 'Foxed Calfskin', primary: '#7a3b10', secondary: '#ffc247', desc: 'Warm brown with an amber ribbon' },
+  { id: 'cyberpunk', name: 'Crimson Cloth', primary: '#961a2b', secondary: '#ffc94d', desc: 'Oxblood red with a gold ribbon' }
 ];
 
 /**

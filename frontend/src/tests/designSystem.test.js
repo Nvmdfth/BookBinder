@@ -109,7 +109,7 @@ describe('Card Catalog system invariants', () => {
   });
 
   it('bundles its typography locally so a self-hosted instance needs no network', () => {
-    // The design's three faces are pulled from @fontsource and bundled by Vite
+    // The interface face and the four cover faces are pulled from @fontsource and bundled by Vite
     // as local woff2. Nothing may reach out to a font CDN at runtime — that
     // would make an offline instance render in a fallback face, or hang.
     const entry = fs.readFileSync(path.join(srcDir, 'main.jsx'), 'utf8');
@@ -121,17 +121,15 @@ describe('Card Catalog system invariants', () => {
     }
     expect(css).not.toMatch(/@import\s+url\(/);
 
-    for (const family of ['spectral', 'archivo', 'courier-prime']) {
+    for (const family of ['instrument-sans', 'bodoni-moda', 'abril-fatface', 'josefin-sans', 'oswald']) {
       expect(entry).toMatch(new RegExp(`@fontsource/${family}/`));
     }
   });
 
-  it('keeps a system-face fallback behind every bundled family', () => {
-    // A woff2 that has not painted yet must land on a real book face, not on
-    // the browser's default — that reads as unfinished rather than archival.
-    expect(css).toMatch(/--font-display:\s*'Spectral'[^;]*serif/);
-    expect(css).toMatch(/--font-body:\s*'Archivo'[^;]*sans-serif/);
-    expect(css).toMatch(/--font-stamp:\s*'Courier Prime'[^;]*monospace/);
+  it('keeps a system-face fallback behind the interface family', () => {
+    // A woff2 that has not painted yet must land on a real sans, not on the
+    // browser's default serif.
+    expect(css).toMatch(/--font-body:\s*'Instrument Sans'[^;]*sans-serif/);
   });
 
   it('drops the glassmorphism blur the redesign replaced', () => {

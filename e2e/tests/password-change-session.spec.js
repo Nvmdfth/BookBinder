@@ -100,6 +100,6 @@ test.describe('Password change', () => {
     await context.clearCookies();
     await signIn(page, { email: account.email, password: NEW_PASSWORD });
 
-    await expect(page.getByRole('heading', { name: 'My Libraries' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My library' })).toBeVisible();
   });
 });

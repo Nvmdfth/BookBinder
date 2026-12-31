@@ -1,14 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import PageHeader from '../components/PageHeader';
 import { useAuth } from '../context/AuthProvider';
 import { useTheme } from '../context/ThemeProvider';
 import { 
   User, Mail, ShieldAlert, Key, Upload, AlertCircle, CheckCircle,
   FileSpreadsheet, Play, CheckCircle2, MinusCircle, RefreshCw, X, Plus, FolderPlus, Info,
-  Palette, Sun, Moon
+  Sun, Moon, ShieldCheck, LogOut, ChevronRight
 } from 'lucide-react';
 
 export default function ProfileSettings() {
-  const { user, updateProfile, updateAvatarUrl } = useAuth();
+  const { user, updateProfile, updateAvatarUrl, logout, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const { theme, setTheme, palette, setPalette, availablePalettes } = useTheme();
   
   const [email, setEmail] = useState(user?.email || '');
@@ -452,10 +455,7 @@ export default function ProfileSettings() {
 
   return (
     <div style={styles.profileContainer}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Account Settings</h1>
-        <p style={styles.subtitle}>Manage your library profile credentials and picture avatars.</p>
-      </header>
+      <PageHeader title="Account Settings" subtitle={user?.email} />
 
       <div style={styles.grid}>
         {/* Left Card - Avatar Upload */}
@@ -503,13 +503,13 @@ export default function ProfileSettings() {
             style={styles.uploadBtn}
           >
             <Upload size={18} />
-            <span>{avatarLoading ? 'Uploading...' : 'Upload New Picture'}</span>
+            <span>{avatarLoading ? 'Uploading...' : 'Change picture'}</span>
           </button>
         </div>
 
         {/* Right Card - Profile Credentials */}
         <div style={{ ...styles.card, flex: 2 }} className="card">
-          <h2 style={styles.cardTitle}>Security Details</h2>
+          <h2 style={styles.cardTitle}>Email and password</h2>
 
           {profileMessage && (
             <div style={{
@@ -537,7 +537,7 @@ export default function ProfileSettings() {
 
             <div style={styles.divider}>
               <Key size={16} style={{ color: 'var(--text-muted)' }} />
-              <span style={styles.dividerText}>Update Password (Optional)</span>
+              <span style={styles.dividerText}>Change password (optional)</span>
             </div>
 
             <div className="form-group">
@@ -567,7 +567,7 @@ export default function ProfileSettings() {
             <div style={{ ...styles.divider, margin: '24px 0 16px 0' }}></div>
 
             <div className="form-group">
-              <label className="form-label" style={{ color: 'var(--danger-text)' }}>Current Password *</label>
+              <label className="form-label">Current Password</label>
               <input 
                 type="password" 
                 className="form-input"
@@ -588,17 +588,10 @@ export default function ProfileSettings() {
 
       {/* 🎨 Theme Selection & Aesthetic Personalization Card */}
       <div style={styles.bulkImportCard} className="card">
-        <h2 style={styles.cardTitle}>
-          <Palette size={22} style={{ color: 'var(--accent-color)', verticalAlign: 'middle', marginRight: '8px' }} />
-          <span>Aesthetic Personalization</span>
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '24px', marginTop: '4px' }}>
-          Customize your BookBinder interface using vibrant, harmonized color palettes tailored for reading.
-        </p>
-
+        <h2 style={styles.cardTitle}>Appearance</h2>
         {/* Mode Selector */}
         <div style={styles.themeModeSelectorRow}>
-          <span style={styles.settingLabel}>Display Mode</span>
+          <span style={styles.settingLabel}>Light or dark</span>
           <div style={styles.toggleButtonGroup}>
             <button 
               type="button" 
@@ -607,7 +600,7 @@ export default function ProfileSettings() {
               style={styles.toggleBtn}
             >
               <Sun size={16} />
-              <span>Light Mode</span>
+              <span>Light</span>
             </button>
             <button 
               type="button" 
@@ -616,7 +609,7 @@ export default function ProfileSettings() {
               style={styles.toggleBtn}
             >
               <Moon size={16} />
-              <span>Dark Mode</span>
+              <span>Dark</span>
             </button>
           </div>
         </div>
@@ -624,30 +617,31 @@ export default function ProfileSettings() {
         <div style={styles.settingsDivider}></div>
 
         {/* Palette Selector Swatches Grid */}
-        <span style={styles.settingLabel}>Color Palette Swatch</span>
+        <span style={styles.settingLabel}>Cloth</span>
         <div style={styles.paletteGrid}>
           {availablePalettes.map((p) => {
             const isSelected = palette === p.id;
             return (
-              <div 
+              <button
+                type="button"
                 key={p.id}
                 style={{
                   ...styles.paletteCard,
                   borderColor: isSelected ? 'var(--accent-color)' : 'var(--rule)',
-                  boxShadow: isSelected ? '0 0 0 2px var(--accent-color)' : 'none',
+                  boxShadow: isSelected ? '0 0 0 1px var(--accent-color)' : 'none',
                 }}
                 onClick={() => setPalette(p.id)}
                 className="palette-hover-btn"
+                aria-pressed={isSelected}
               >
-                <div style={styles.paletteSwatches}>
-                  <span style={{ ...styles.swatch, backgroundColor: p.primary }}></span>
-                  <span style={{ ...styles.swatch, backgroundColor: p.secondary }}></span>
-                </div>
-                <div style={styles.paletteInfo}>
-                  <div style={styles.paletteName}>{p.name}</div>
-                  <div style={styles.paletteDesc}>{p.desc}</div>
-                </div>
-              </div>
+                <span style={{ ...styles.swatch, backgroundColor: p.primary }}>
+                  <span style={{ ...styles.swatchPop, backgroundColor: p.secondary }} />
+                </span>
+                <span style={styles.paletteInfo}>
+                  <span style={styles.paletteName}>{p.name}</span>
+                  <span style={styles.paletteDesc}>{p.desc}</span>
+                </span>
+              </button>
             );
           })}
         </div>
@@ -655,14 +649,14 @@ export default function ProfileSettings() {
 
       {/* 🚀 Bulk Catalog Ingestion Card (Req 1.3 Bulk Import) */}
       <div style={styles.bulkImportCard} className="card">
-        <h2 style={styles.cardTitle}>Bulk Catalog Ingestion</h2>
+        <h2 style={styles.cardTitle}>Import books</h2>
         <div style={styles.bulkImportContent}>
           <div style={styles.bulkImportText}>
             <p style={{ fontWeight: '600', color: 'var(--text-primary)', marginBottom: '4px' }}>
-              Import Spreadsheets (CSV or JSON)
+              From a CSV or JSON file
             </p>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-              Seamlessly import catalog files. Automatically resolve columns using smart regex mapping, create bookshelves on-the-fly, and ingest books sequentially with real-time status trackers.
+              Choose a file, match its columns, and pick the shelf the books go on.
             </p>
           </div>
           <button 
@@ -672,9 +666,28 @@ export default function ProfileSettings() {
             style={{ width: 'fit-content' }}
           >
             <FileSpreadsheet size={18} />
-            <span>Launch Import Console</span>
+            <span>Import a file</span>
           </button>
         </div>
+      </div>
+
+      {/* The phone tray has no room for these, so this page carries them */}
+      <div>
+        {isAdmin && (
+          <Link to="/admin" className="menu-row">
+            <ShieldCheck size={22} aria-hidden="true" />
+            <span>Admin console</span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </Link>
+        )}
+        <button
+          type="button"
+          className="menu-row menu-row-danger"
+          onClick={async () => { await logout(); navigate('/login'); }}
+        >
+          <LogOut size={22} aria-hidden="true" />
+          <span>Sign out</span>
+        </button>
       </div>
 
       {/* 🛠️ Bulk Import Console Modal Overlay (Step-by-Step UI) */}
@@ -684,7 +697,7 @@ export default function ProfileSettings() {
             <div style={styles.modalHeader}>
               <h3 style={styles.modalTitle}>
                 <FileSpreadsheet size={22} style={{ color: 'var(--accent-color)', verticalAlign: 'middle', marginRight: '8px' }} />
-                <span>Bulk Catalog Importer</span>
+                <span>Import books</span>
               </h3>
               <button style={styles.closeModalBtn} onClick={handleCloseImportModal} disabled={ingestionInProgress}>
                 <X size={20} />
@@ -787,7 +800,7 @@ export default function ProfileSettings() {
                 <div style={styles.warningAlert}>
                   <Info size={18} />
                   <div>
-                    <h5 style={{ fontWeight: '750' }}>Verify Column Field Mapping</h5>
+                    <h5 style={{ fontWeight: 600 }}>Verify Column Field Mapping</h5>
                     <p style={{ fontSize: '0.75rem', marginTop: '2px' }}>
                       Our engine automatically mapped headers using smart regex checks. Review and manually adjust any column keys below if necessary.
                     </p>
@@ -908,10 +921,10 @@ export default function ProfileSettings() {
                 {/* Progress stats */}
                 <div style={styles.progressBarWrapper}>
                   <div style={styles.progressBarHeader}>
-                    <span style={{ fontWeight: '750', fontSize: '0.9rem' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>
                       {ingestionInProgress ? 'Cataloging books sequentially...' : 'Import Preview Ready'}
                     </span>
-                    <span style={{ fontWeight: '750', fontSize: '0.85rem', color: 'var(--accent-color)' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--accent-color)' }}>
                       Processed {processedCount} of {importQueue.length}
                     </span>
                   </div>
@@ -1072,7 +1085,7 @@ const styles = {
   settingLabel: {
     display: 'block',
     fontSize: '0.9rem',
-    fontWeight: '750',
+    fontWeight: 600,
     marginBottom: '12px',
     color: 'var(--text-primary)',
     fontFamily: 'var(--font-heading)',
@@ -1092,19 +1105,22 @@ const styles = {
     alignItems: 'center',
     cursor: 'pointer',
     backgroundColor: 'var(--surface-raised)',
-    transition: 'all 0.3s ease',
-  },
-  paletteSwatches: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
+    color: 'inherit',
+    textAlign: 'left',
   },
   swatch: {
-    width: '24px',
-    height: '24px',
-    borderRadius: '50%',
-    display: 'block',
-    boxShadow: 'var(--shadow-sm)',
+    position: 'relative',
+    flex: 'none',
+    width: '34px',
+    height: '46px',
+    borderRadius: '2px 5px 5px 2px',
+  },
+  swatchPop: {
+    position: 'absolute',
+    right: '6px',
+    bottom: 0,
+    width: '8px',
+    height: '16px',
   },
   paletteInfo: {
     display: 'flex',
@@ -1112,29 +1128,14 @@ const styles = {
     gap: '2px',
   },
   paletteName: {
-    fontWeight: '750',
+    fontWeight: 600,
     fontSize: '0.95rem',
     color: 'var(--text-primary)',
   },
   paletteDesc: {
-    fontSize: '0.75rem',
+    fontSize: '0.875rem',
     color: 'var(--text-secondary)',
-    lineHeight: '1.2',
-  },
-  header: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  title: {
-    fontFamily: 'var(--font-display)',
-    fontSize: 'var(--step-4)',
-    fontWeight: 600,
-    letterSpacing: '-0.015em',
-  },
-  subtitle: {
-    color: 'var(--text-secondary)',
-    fontSize: '0.95rem',
+    lineHeight: '1.3',
   },
   grid: {
     display: 'flex',
@@ -1145,7 +1146,7 @@ const styles = {
   card: {
     flex: 1,
     minWidth: '300px',
-    padding: '30px',
+    padding: '22px 20px',
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
@@ -1153,9 +1154,7 @@ const styles = {
   },
   cardTitle: {
     fontSize: '1.25rem',
-    fontWeight: '750',
-    borderBottom: '1px solid var(--rule)',
-    paddingBottom: '12px',
+    fontWeight: 600,
   },
   avatarBlock: {
     display: 'flex',
@@ -1168,13 +1167,11 @@ const styles = {
     height: '96px',
     borderRadius: '50%',
     objectFit: 'cover',
-    border: '3px solid var(--accent-color)',
-    boxShadow: 'var(--shadow-md)',
   },
   avatarFallback: {
     width: '96px',
     height: '96px',
-    borderRadius: 'var(--radius-sm)',
+    borderRadius: '50%',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1193,13 +1190,11 @@ const styles = {
   },
   roleBadge: {
     fontSize: '0.75rem',
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontWeight: 600,
     color: 'var(--accent-color)',
     backgroundColor: 'var(--accent-light)',
     padding: '4px 8px',
     borderRadius: '4px',
-    letterSpacing: '0.05em',
     width: 'fit-content',
   },
   mimeInfo: {
@@ -1236,8 +1231,6 @@ const styles = {
     fontSize: '0.8rem',
     fontWeight: '700',
     color: 'var(--text-muted)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
   },
   submitBtn: {
     width: '100%',
@@ -1245,9 +1238,8 @@ const styles = {
   },
   bulkImportCard: {
     width: '100%',
-    padding: '30px',
+    padding: '22px 20px',
     borderRadius: 'var(--radius-md)',
-    marginTop: '24px',
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
@@ -1275,13 +1267,11 @@ const styles = {
   },
   formSectionTitle: {
     fontSize: '0.95rem',
-    fontWeight: '750',
+    fontWeight: 600,
     color: 'var(--text-primary)',
     marginBottom: '12px',
     borderBottom: '1px solid var(--rule)',
     paddingBottom: '6px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.02em',
   },
   checkboxRow: {
     display: 'flex',
@@ -1386,13 +1376,11 @@ const styles = {
   },
   queueTh: {
     fontSize: '0.75rem',
-    textTransform: 'uppercase',
-    fontWeight: '800',
+    fontWeight: 600,
     color: 'var(--text-secondary)',
     backgroundColor: 'var(--bg-secondary)',
     padding: '12px 16px',
     borderBottom: '1px solid var(--rule)',
-    letterSpacing: '0.05em',
   },
   queueTr: {
     borderBottom: '1px solid var(--rule)',
@@ -1409,7 +1397,7 @@ const styles = {
     padding: '2px 8px',
     borderRadius: '10px',
     fontSize: '0.7rem',
-    fontWeight: '750',
+    fontWeight: 600,
     whiteSpace: 'nowrap',
   },
   modalOverlay: {
@@ -1427,7 +1415,7 @@ const styles = {
   },
   modalCard: {
     width: '100%',
-    padding: '30px',
+    padding: '22px 20px',
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
@@ -1443,7 +1431,7 @@ const styles = {
   },
   modalTitle: {
     fontSize: '1.25rem',
-    fontWeight: '750',
+    fontWeight: 600,
   },
   closeModalBtn: {
     background: 'none',

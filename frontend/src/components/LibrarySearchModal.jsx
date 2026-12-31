@@ -79,7 +79,7 @@ export default function LibrarySearchModal({ onClose, onNavigate }) {
   };
 
   return (
-    <Modal onClose={onClose} title="Search Your Library" width="620px">
+    <Modal onClose={onClose} title="Search your library" width="620px">
       <div style={styles.searchRow}>
         <Search size={18} style={styles.searchIcon} aria-hidden="true" />
         <input
