@@ -547,7 +547,8 @@ export default function ProfileSettings() {
                 className="form-input"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Leave blank to keep current"
+                placeholder="At least 10 characters"
+                minLength={10}
                 disabled={profileLoading}
               />
             </div>

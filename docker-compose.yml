@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bookbinder}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -31,10 +31,10 @@ services:
     environment:
       DB_HOST: db
       DB_USER: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       DB_NAME: ${POSTGRES_DB:-bookbinder}
       DB_PORT: 5432
-      JWT_SECRET: ${JWT_SECRET:-bookbinder_super_secret_session_token_key}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       BOOKBINDER_ADMIN_EMAIL: ${BOOKBINDER_ADMIN_EMAIL:-admin@library.com}
       BOOKBINDER_ADMIN_PASS: ${BOOKBINDER_ADMIN_PASS:-adminpassword123}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}

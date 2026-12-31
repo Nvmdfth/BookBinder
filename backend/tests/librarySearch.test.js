@@ -10,7 +10,7 @@
 const request = require('supertest');
 const { app, mockSql, sqlCalls, authCookie } = require('./helpers/testApp');
 
-const SEARCH = /FROM user_books ub JOIN books bk/;
+const SEARCH = /FROM user_books ub JOIN books shared/;
 
 const ROW = {
   mapping_id: 7,

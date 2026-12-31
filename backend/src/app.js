@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { sameOriginOnly, allowedOrigins } = require('./middleware/sameOrigin');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 
@@ -43,10 +44,8 @@ function createApp() {
   app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY_HOPS ?? '1', 10) || 0);
 
   // Enforce modern security middlewares
-  app.use(cors({
-    origin: process.env.CORS_ORIGIN || true, // Trust origin headers dynamically in local dev
-    credentials: true,
-  }));
+  app.use(cors({ origin: allowedOrigins(), credentials: true }));
+  app.use(sameOriginOnly);
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));

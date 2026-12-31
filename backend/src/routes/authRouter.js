@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { isLongEnough, TOO_SHORT } = require('../utils/password');
 const { query } = require('../db/db');
 const { authenticateToken, JWT_SECRET } = require('../middleware/authMiddleware');
 const { sessionCookieAttributes, sessionCookieOptions } = require('../utils/sessionCookie');
@@ -57,8 +58,8 @@ router.post('/register', async (req, res) => {
       return res.status(403).json({ error: REGISTRATION_DISABLED_MESSAGE });
     }
 
-    if (!email || !password || password.trim().length < 6) {
-      return res.status(400).json({ error: 'Valid email and a password of at least 6 characters are required.' });
+    if (!email || !isLongEnough(password)) {
+      return res.status(400).json({ error: `Enter a valid email. ${TOO_SHORT}` });
     }
 
     // 2. Check if user already exists

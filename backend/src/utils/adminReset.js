@@ -14,7 +14,7 @@ const bcrypt = require('bcryptjs');
 const { query } = require('../db/db');
 
 /** Matches the floor the profile form enforces, so the two cannot disagree. */
-const MIN_PASSWORD_LENGTH = 6;
+const { MIN_PASSWORD_LENGTH } = require('./password');
 
 /**
  * Set an account's password, returning the account it acted on.

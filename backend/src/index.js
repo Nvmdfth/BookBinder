@@ -3,6 +3,12 @@ const { initDb } = require('./db/db');
 
 const PORT = process.env.PORT || 5000;
 
+// The development fallback secret is public, so anyone could forge a session with it
+if (!process.env.JWT_SECRET) {
+  console.error('Set JWT_SECRET before starting BookBinder.');
+  process.exit(1);
+}
+
 const app = createApp();
 
 // Boot Initializations

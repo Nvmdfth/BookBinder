@@ -214,7 +214,7 @@ describe('User account auditing (PRD §2 admin-only)', () => {
   });
 
   it('deletes another account', async () => {
-    mockSql([[DELETE_USER, []]], { authenticatedAs: 'admin' });
+    mockSql([[/FOR UPDATE/, []], [/UPDATE user_books/, []], [DELETE_USER, []]], { authenticatedAs: 'admin' });
 
     const res = await request(app).delete('/api/settings/users/2').set('Cookie', authCookie('admin'));
 

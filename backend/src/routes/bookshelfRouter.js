@@ -1,4 +1,5 @@
 const express = require('express');
+const { joinCopy } = require('../utils/copyDetails');
 const { query } = require('../db/db');
 const { authenticateToken } = require('../middleware/authMiddleware');
 const { verifyBookshelfAccess, requireOwner } = require('../middleware/shareMiddleware');
@@ -109,11 +110,12 @@ router.get('/:id', verifyBookshelfAccess, async (req, res) => {
 
     // 2. Query books linked to this bookshelf
     const booksRes = await query(
-      `SELECT ub.id AS mapping_id, b.id AS book_id, b.isbn, b.title, b.author, 
+      `SELECT ub.id AS mapping_id, b.id AS book_id, b.isbn, b.title, b.author,
               b.publisher, b.cover_image_url, b.page_count, b.publication_date, b.description,
-              ub.physical_location, ub.notes, ub.created_at AS mapping_created_at, ub.is_read
+              ub.physical_location, ub.notes, ub.created_at AS mapping_created_at, ub.is_read,
+              ub.edits IS NOT NULL AS is_edited
        FROM user_books ub
-       JOIN books b ON ub.book_id = b.id
+       ${joinCopy()}
        WHERE ub.bookshelf_id = $1
        ORDER BY ub.created_at DESC`,
       [bookshelfId]

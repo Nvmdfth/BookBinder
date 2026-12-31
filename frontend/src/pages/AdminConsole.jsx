@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthProvider';
+import Modal from '../components/Modal';
 import PageHeader from '../components/PageHeader';
 import BackupCard from '../components/BackupCard';
 import {
@@ -199,9 +200,7 @@ export default function AdminConsole() {
   const generateRandomPassword = () => {
     const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
     let pass = 'BB-';
-    for (let i = 0; i < 8; i++) {
-      pass += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
+    for (const n of crypto.getRandomValues(new Uint32Array(12))) pass += chars[n % chars.length];
     setResetPasswordVal(pass);
   };
 
@@ -247,7 +246,7 @@ export default function AdminConsole() {
       setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
       setDeletingUser(null);
       setDeleteEmailConfirm('');
-      setSuccessMsg(`🗑️ Permanent Cascade: Purged user account and all physical library assets.`);
+      setSuccessMsg(`Deleted ${deletingUser.email}.`);
       setTimeout(() => setSuccessMsg(null), 4000);
     } catch (err) {
       alert(err.message);
@@ -625,7 +624,8 @@ export default function AdminConsole() {
                     className="form-input"
                     value={resetPasswordVal}
                     onChange={(e) => setResetPasswordVal(e.target.value)}
-                    placeholder="Enter or generate temporary password"
+                    placeholder="At least 10 characters"
+                    minLength={10}
                     required
                     style={{ flex: 1 }}
                   />
@@ -660,59 +660,92 @@ export default function AdminConsole() {
         </div>
       )}
 
-      {/* 🗑️ Cascade Deletion Safety Warning Modal (Req 38 cascade) */}
       {deletingUser && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalCard} className="card error-shake">
-            <div style={styles.modalHeader}>
-              <h3 style={{ ...styles.modalTitle, color: 'var(--danger-text)' }}>⚠️ Permanent Cascade Deletion</h3>
-              <button style={styles.closeModalBtn} onClick={() => setDeletingUser(null)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleDeleteUser} style={styles.modalForm}>
-              <div style={styles.dangerSummaryRow}>
-                <AlertCircle size={24} />
-                <div>
-                  <h4 style={styles.dangerSummaryTitle}>Warning: Irreversible Purge</h4>
-                  <p style={styles.dangerSummaryDesc}>
-                    This will permanently delete the user account and **completely erase all bookshelves, shared libraries, and physical book catalog mappings** owned by this account.
-                  </p>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">
-                  To confirm, please type the recipient email address: <strong>{deletingUser.email}</strong>
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={deleteEmailConfirm}
-                  onChange={(e) => setDeleteEmailConfirm(e.target.value)}
-                  placeholder="Type user's exact email address"
-                  required
-                />
-              </div>
-
-              <div style={styles.modalActions}>
-                <button type="button" className="btn btn-secondary" onClick={() => setDeletingUser(null)}>
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  className="btn btn-danger" 
-                  disabled={deleteEmailConfirm.trim().toLowerCase() !== deletingUser.email}
-                >
-                  Permanently Purge Account
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <DeleteAccount
+          user={deletingUser}
+          confirmEmail={deleteEmailConfirm}
+          onConfirmEmail={setDeleteEmailConfirm}
+          onSubmit={handleDeleteUser}
+          onDisable={() => { handleToggleUserStatus(deletingUser); setDeletingUser(null); }}
+          onClose={() => setDeletingUser(null)}
+        />
       )}
     </div>
+  );
+}
+
+const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** Says exactly what goes and what stays before an account is deleted. */
+function DeleteAccount({ user, confirmEmail, onConfirmEmail, onSubmit, onDisable, onClose }) {
+  const [preview, setPreview] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let stale = false;
+    fetch(`/api/settings/users/${user.id}/deletion-preview`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('preview failed'))))
+      .then((data) => { if (!stale) setPreview(data); })
+      .catch(() => { if (!stale) setFailed(true); });
+    return () => { stale = true; };
+  }, [user.id]);
+
+  return (
+    <Modal onClose={onClose} title="Delete this account?">
+      <form onSubmit={onSubmit}>
+        <p style={{ marginBottom: 14, overflowWrap: 'anywhere' }}><strong>{user.email}</strong></p>
+
+        <div aria-live="polite" style={{ marginBottom: 18 }}>
+          {failed && <p role="alert">Could not check what would be deleted. Close this and try again.</p>}
+          {!failed && !preview && <p className="text-muted">Checking what would be deleted…</p>}
+          {preview && (
+            <ul style={{ paddingLeft: 20, display: 'grid', gap: 6 }}>
+              <li>
+                <strong>Deleted for good:</strong> {count(preview.shelves, 'shelf', 'shelves')} and the {count(preview.books, 'book')} on them
+                {preview.added_by_others > 0 && `, including ${count(preview.added_by_others, 'book')} other people added`}.
+              </li>
+              {preview.people_losing_access > 0 && (
+                <li>{count(preview.people_losing_access, 'person', 'people')} will lose shelves shared with them.</li>
+              )}
+              {preview.kept_for_others > 0 && (
+                <li><strong>Kept:</strong> {count(preview.kept_for_others, 'book')} they added to other people&apos;s shelves.</li>
+              )}
+            </ul>
+          )}
+        </div>
+
+        {!user.is_disabled && (
+          <p className="text-muted" style={{ marginBottom: 18 }}>
+            To stop them signing in without deleting anything,{' '}
+            <button type="button" className="text-btn" onClick={onDisable}>disable the account</button> instead.
+          </p>
+        )}
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="delete-email">Type their email to confirm</label>
+          <input
+            id="delete-email"
+            type="text"
+            className="form-input"
+            value={confirmEmail}
+            onChange={(e) => onConfirmEmail(e.target.value)}
+            autoComplete="off"
+            required
+          />
+        </div>
+
+        <div className="form-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Keep account</button>
+          <button
+            type="submit"
+            className="btn btn-danger"
+            disabled={!preview || confirmEmail.trim().toLowerCase() !== user.email}
+          >
+            Delete account
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -1141,25 +1174,6 @@ const styles = {
     backgroundColor: 'rgba(99, 102, 241, 0.08)',
     fontSize: '0.85rem',
     border: '1px solid var(--rule)',
-  },
-  dangerSummaryRow: {
-    display: 'flex',
-    gap: '12px',
-    padding: '12px 16px',
-    borderRadius: 'var(--radius-sm)',
-    backgroundColor: 'color-mix(in srgb, var(--danger-color) 9%, transparent)',
-    color: 'var(--danger-text)',
-    border: '1px solid color-mix(in srgb, var(--danger-color) 18%, transparent)',
-  },
-  dangerSummaryTitle: {
-    fontSize: '0.95rem',
-    fontWeight: '750',
-  },
-  dangerSummaryDesc: {
-    fontSize: '0.8rem',
-    lineHeight: '1.4',
-    marginTop: '2px',
-    color: 'var(--text-secondary)',
   },
   pwdInputRow: {
     display: 'flex',

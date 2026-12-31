@@ -15,9 +15,10 @@ class DuplicateMappingError extends Error {
 const lockShelfMapping = (tx, bookshelfId, bookId) =>
   tx('SELECT pg_advisory_xact_lock($1, $2)', [bookshelfId, bookId]);
 const { normalizeCoverUrl } = require('../utils/coverUrl');
-const { authenticateToken } = require('../middleware/authMiddleware');
+const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
 const { verifyBookshelfAccess, requireCollaborator } = require('../middleware/shareMiddleware');
 const { cleanDescription, openLibraryDescription } = require('../utils/bookDescription');
+const { readDetails, editsFor, joinCopy, ownEdits, toJson } = require('../utils/copyDetails');
 const { cleanISBN, isValidISBN, isValidBarcode, upcCore } = require('../utils/isbn');
 
 const router = express.Router();
@@ -483,10 +484,12 @@ router.post('/scan/:isbn', async (req, res, next) => {
               });
           }
 
+          const edits = book ? await ownEdits(tx, book.id, req.user.id) : null;
+
           // Map Book to User's Bookshelf
           const newMap = await tx(
-            `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes)
-             VALUES ($1, $2, $3, $4, $5)
+            `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes, edits)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING id, physical_location, notes, created_at`,
             [
               req.user.id,
@@ -494,6 +497,7 @@ router.post('/scan/:isbn', async (req, res, next) => {
               catalogBook.id,
               physicalLocation ? physicalLocation.trim() : null,
               notes ? notes.trim() : null,
+              toJson(edits),
             ]
           );
 
@@ -502,7 +506,7 @@ router.post('/scan/:isbn', async (req, res, next) => {
             body: {
               message: 'Book indexed and added to bookshelf successfully.',
               mapping: newMap.rows[0],
-              book: catalogBook,
+              book: { ...catalogBook, ...edits },
             },
           };
         });
@@ -568,31 +572,6 @@ router.post('/manual', async (req, res) => {
             const bookRes = await tx('SELECT * FROM books WHERE isbn = $1', [cleanedIsbn]);
             if (bookRes.rows.length > 0) {
               book = bookRes.rows[0];
-              // Enrich existing cache if missing fields are provided
-              const enriched = await tx(
-                `UPDATE books
-                 SET title = COALESCE($1, title),
-                     author = COALESCE($2, author),
-                     publisher = COALESCE($3, publisher),
-                     cover_image_url = COALESCE($4, cover_image_url),
-                     page_count = COALESCE($5, page_count),
-                     publication_date = COALESCE($6, publication_date),
-                     description = COALESCE($7, description)
-                 WHERE id = $8
-                 RETURNING *`,
-                [
-                  title.trim(),
-                  author ? author.trim() : null,
-                  publisher ? publisher.trim() : null,
-                  normalizeCoverUrl(coverImageUrl && coverImageUrl.trim()),
-                  pageCount ? parseInt(pageCount, 10) : null,
-                  publicationDate ? publicationDate.trim() : null,
-                  cleanDescription(description),
-                  book.id,
-                ]
-              );
-              // Answer with what was just saved, not the row as it was before
-              book = enriched.rows[0] || book;
             }
           }
 
@@ -638,10 +617,18 @@ router.post('/manual', async (req, res) => {
               });
           }
 
+          /*
+           * The book may already exist for everyone else. What was typed here
+           * that differs belongs to this copy; blanks were not a request to
+           * erase anything.
+           */
+          const typed = readDetails({ title, author, publisher, coverImageUrl, pageCount, publicationDate, description });
+          const edits = editsFor(book, Object.fromEntries(Object.entries(typed).filter(([, v]) => v !== null)));
+
           // 5. Create user_books shelf mapping association
           const newMap = await tx(
-            `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes)
-             VALUES ($1, $2, $3, $4, $5)
+            `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes, edits)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING id, physical_location, notes, created_at`,
             [
               req.user.id,
@@ -649,6 +636,7 @@ router.post('/manual', async (req, res) => {
               book.id,
               physicalLocation ? physicalLocation.trim() : null,
               notes ? notes.trim() : null,
+              toJson(edits),
             ]
           );
 
@@ -657,7 +645,7 @@ router.post('/manual', async (req, res) => {
             body: {
               message: 'Book registered manually and added to bookshelf successfully.',
               mapping: newMap.rows[0],
-              book: book,
+              book: { ...book, ...edits },
             },
           };
         });
@@ -719,9 +707,10 @@ router.post('/file', async (req, res) => {
           });
         }
 
+        const edits = await ownEdits(query, bookId, req.user.id);
         const newMap = await query(
-          `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes)
-           VALUES ($1, $2, $3, $4, $5)
+          `INSERT INTO user_books (user_id, bookshelf_id, book_id, physical_location, notes, edits)
+           VALUES ($1, $2, $3, $4, $5, $6)
            RETURNING id, physical_location, notes, created_at`,
           [
             req.user.id,
@@ -729,13 +718,14 @@ router.post('/file', async (req, res) => {
             bookId,
             physicalLocation ? physicalLocation.trim() : null,
             notes ? notes.trim() : null,
+            toJson(edits),
           ]
         );
 
         return res.status(201).json({
           message: 'Book added to bookshelf successfully.',
           mapping: newMap.rows[0],
-          book: book,
+          book: { ...book, ...edits },
         });
 
       } catch (error) {
@@ -751,7 +741,8 @@ router.post('/file', async (req, res) => {
  */
 router.put('/mapping/:mappingId', async (req, res) => {
   const mappingId = parseInt(req.params.mappingId, 10);
-  const { physicalLocation, notes, isRead, targetBookshelfId } = req.body;
+  // `details` corrects this copy's title, author and so on; null puts the originals back
+  const { physicalLocation, notes, isRead, targetBookshelfId, details } = req.body;
 
   if (isNaN(mappingId)) {
     return res.status(400).json({ error: 'Invalid mapping ID.' });
@@ -759,12 +750,12 @@ router.put('/mapping/:mappingId', async (req, res) => {
 
   try {
     // 1. Resolve bookshelf association to verify RBAC access
-    const mapRes = await query('SELECT bookshelf_id, book_id, physical_location, notes, is_read FROM user_books WHERE id = $1', [mappingId]);
+    const mapRes = await query('SELECT bookshelf_id, book_id, physical_location, notes, is_read, edits FROM user_books WHERE id = $1', [mappingId]);
     if (mapRes.rows.length === 0) {
       return res.status(404).json({ error: 'Book bookshelf association not found.' });
     }
 
-    const { bookshelf_id: bookshelfId, book_id: bookId, physical_location: currentLoc, notes: currentNotes, is_read: currentIsRead } = mapRes.rows[0];
+    const { bookshelf_id: bookshelfId, book_id: bookId, physical_location: currentLoc, notes: currentNotes, is_read: currentIsRead, edits: currentEdits } = mapRes.rows[0];
 
     // 2. Verify access to shelf
     req.params.bookshelfId = bookshelfId;
@@ -775,6 +766,14 @@ router.put('/mapping/:mappingId', async (req, res) => {
           const finalNotes = notes !== undefined ? (notes ? notes.trim() : null) : currentNotes;
           const finalIsRead = isRead !== undefined ? !!isRead : currentIsRead;
           
+          let finalEdits = details === null ? null : currentEdits || null;
+          if (details) {
+            const typed = readDetails(details);
+            if (typed.title === null) return res.status(400).json({ error: 'A book needs a title.' });
+            const shared = await query('SELECT * FROM books WHERE id = $1', [bookId]);
+            finalEdits = editsFor(shared.rows[0], { ...currentEdits, ...typed });
+          }
+
           let finalBookshelfId = bookshelfId;
 
           // Cross-Shelf Reassignment Verification (Req 1.5 Reassignment)
@@ -809,10 +808,10 @@ router.put('/mapping/:mappingId', async (req, res) => {
           // 3. Update annotations, read status, and bookshelf assignments atomically
           const updatedMap = await query(
             `UPDATE user_books 
-             SET physical_location = $1, notes = $2, is_read = $3, bookshelf_id = $4
+             SET physical_location = $1, notes = $2, is_read = $3, bookshelf_id = $4, edits = $6
              WHERE id = $5 
              RETURNING id, physical_location, notes, is_read, bookshelf_id, book_id`,
-            [finalLoc, finalNotes, finalIsRead, finalBookshelfId, mappingId]
+            [finalLoc, finalNotes, finalIsRead, finalBookshelfId, mappingId, toJson(finalEdits)]
           );
 
           return res.json({
@@ -877,9 +876,11 @@ router.post('/mapping/:mappingId/delete', async (req, res) => {
 });
 
 /**
- * PUT /api/books/:bookId - Enrich/Edit global catalog details
+ * PUT /api/books/:bookId - Edit the record everyone shares (Admin Only)
+ *
+ * Anyone else corrects their own copy through /mapping/:mappingId.
  */
-router.put('/:bookId', async (req, res) => {
+router.put('/:bookId', requireAdmin, async (req, res) => {
   const bookId = parseInt(req.params.bookId, 10);
   const { title, author, publisher, coverImageUrl, pageCount, publicationDate, description } = req.body;
 
@@ -892,7 +893,6 @@ router.put('/:bookId', async (req, res) => {
   }
 
   try {
-    // Standard catalog enrichment editable by authenticated users
     const updatedBook = await query(
       `UPDATE books 
        SET title = $1, author = $2, publisher = $3, 
@@ -987,8 +987,9 @@ router.get('/lookup/:isbn', async (req, res) => {
     // asked, so the answer travels with the metadata rather than costing a second
     // round trip. A book held nowhere reports an empty array, never a 404.
     const holdings = await findHoldings(book.id, req.user.id);
+    const edits = await ownEdits(query, book.id, req.user.id);
 
-    return res.json({ ...book, holdings });
+    return res.json({ ...book, ...edits, holdings });
 
   } catch (error) {
     console.error('ISBN Lookup Router Error:', error);
@@ -1055,7 +1056,7 @@ router.get('/library-search', async (req, res) => {
                    ELSE 'notes'
               END AS matched_on
          FROM user_books ub
-         JOIN books bk ON ub.book_id = bk.id
+         ${joinCopy('bk')}
          JOIN visible v ON ub.bookshelf_id = v.bookshelf_id
         WHERE bk.title ILIKE $2 OR bk.author ILIKE $2 OR bk.isbn ILIKE $2
            OR ub.physical_location ILIKE $2 OR ub.notes ILIKE $2
@@ -1083,7 +1084,7 @@ router.get('/roulette', async (req, res) => {
     const randomBookRes = await query(
       `SELECT ub.id AS mapping_id, b.title, b.author, b.cover_image_url, bs.name AS bookshelf_name, bs.id AS bookshelf_id
        FROM user_books ub
-       JOIN books b ON ub.book_id = b.id
+       ${joinCopy()}
        JOIN bookshelves bs ON ub.bookshelf_id = bs.id
        LEFT JOIN shelf_shares ss ON bs.id = ss.bookshelf_id AND ss.shared_with_user_id = $1
        WHERE (bs.user_id = $1 OR ss.shared_with_user_id = $1)

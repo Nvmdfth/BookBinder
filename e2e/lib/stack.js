@@ -28,7 +28,13 @@ function compose(args, { port, quiet = false } = {}) {
       // PORT is what the base compose file interpolates into its published
       // port mapping; overriding the mapping in the override file would append
       // rather than replace it.
-      env: { ...process.env, PORT: String(port ?? '') },
+      env: {
+        // The base file refuses to start without these; a throwaway stack needs no real ones
+        POSTGRES_PASSWORD: 'e2e-only',
+        JWT_SECRET: 'e2e-only',
+        ...process.env,
+        PORT: String(port ?? ''),
+      },
       stdio: quiet ? 'pipe' : 'inherit',
       encoding: 'utf8',
     }

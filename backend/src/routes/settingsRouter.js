@@ -1,7 +1,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { query } = require('../db/db');
+const { query, withTransaction } = require('../db/db');
 const { authenticateToken, requireAdmin } = require('../middleware/authMiddleware');
+const { isLongEnough, TOO_SHORT } = require('../utils/password');
 
 const router = express.Router();
 
@@ -227,8 +228,8 @@ router.put('/users/:userId/reset-password', async (req, res) => {
     return res.status(400).json({ error: 'Invalid user ID.' });
   }
 
-  if (!password || password.trim().length < 6) {
-    return res.status(400).json({ error: 'Passwords must be at least 6 characters in length.' });
+  if (!isLongEnough(password)) {
+    return res.status(400).json({ error: TOO_SHORT });
   }
 
   // Active self-action guard (Req 38 Self Shield)
@@ -258,6 +259,34 @@ router.put('/users/:userId/reset-password', async (req, res) => {
 });
 
 /**
+ * GET /api/settings/users/:userId/deletion-preview - What deleting would remove
+ */
+router.get('/users/:userId/deletion-preview', async (req, res) => {
+  const targetUserId = parseInt(req.params.userId, 10);
+  if (isNaN(targetUserId)) return res.status(400).json({ error: 'Invalid user ID.' });
+
+  try {
+    const result = await query(
+      `SELECT
+         (SELECT COUNT(*) FROM bookshelves WHERE user_id = $1)::int AS shelves,
+         (SELECT COUNT(*) FROM user_books ub JOIN bookshelves bs ON bs.id = ub.bookshelf_id
+           WHERE bs.user_id = $1)::int AS books,
+         (SELECT COUNT(*) FROM user_books ub JOIN bookshelves bs ON bs.id = ub.bookshelf_id
+           WHERE bs.user_id = $1 AND ub.user_id <> $1)::int AS added_by_others,
+         (SELECT COUNT(DISTINCT ss.shared_with_user_id) FROM shelf_shares ss
+           JOIN bookshelves bs ON bs.id = ss.bookshelf_id WHERE bs.user_id = $1)::int AS people_losing_access,
+         (SELECT COUNT(*) FROM user_books ub JOIN bookshelves bs ON bs.id = ub.bookshelf_id
+           WHERE ub.user_id = $1 AND bs.user_id <> $1)::int AS kept_for_others`,
+      [targetUserId]
+    );
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Deletion Preview Error:', error);
+    return res.status(500).json({ error: 'Could not work out what would be deleted.' });
+  }
+});
+
+/**
  * DELETE /api/settings/users/:userId - Cascade User Account Deletion (Admin Only) (Req 38)
  */
 router.delete('/users/:userId', async (req, res) => {
@@ -273,13 +302,27 @@ router.delete('/users/:userId', async (req, res) => {
   }
 
   try {
-    await query('DELETE FROM users WHERE id = $1', [targetUserId]);
-    console.log(`🗑️ Administrative account cascade purge succeeded for user ID ${targetUserId}.`);
+    const kept = await withTransaction(async (tx) => {
+      // Holds off anyone adding a book under this account until it is gone
+      await tx('SELECT id FROM users WHERE id = $1 FOR UPDATE', [targetUserId]);
 
-    return res.json({
-      message: 'User account and all associated physical inventory data permanently purged.',
-      userId: targetUserId,
+      /*
+       * user_books.user_id is whoever added the book, and deleting them
+       * cascades to it. A book standing on someone else's shelf is that
+       * person's, so it passes to the shelf's owner first.
+       */
+      const moved = await tx(
+        `UPDATE user_books ub SET user_id = bs.user_id
+           FROM bookshelves bs
+          WHERE bs.id = ub.bookshelf_id AND ub.user_id = $1 AND bs.user_id <> $1`,
+        [targetUserId]
+      );
+      await tx('DELETE FROM users WHERE id = $1', [targetUserId]);
+      return moved.rowCount || 0;
     });
+    console.log(`Deleted user ${targetUserId}; ${kept} books they added elsewhere were kept.`);
+
+    return res.json({ message: 'Account deleted.', userId: targetUserId, keptBooks: kept });
   } catch (error) {
     console.error('Delete User Account Error:', error);
     return res.status(500).json({ error: 'Internal server error deleting user account.' });

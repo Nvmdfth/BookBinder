@@ -32,16 +32,17 @@ BookBinder is an open-source, self-hosted, web-based home library management sys
 You need Docker and Docker Compose. Nothing else — Node is only required if you want to run the app outside containers.
 
 ```bash
-git clone https://git.wanmedia.net/Optx/BookBinder.git
+git clone https://github.com/Nvmdfth/BookBinder.git
 cd BookBinder
 cp .env.example .env
 ```
 
-Edit `.env` before the first boot. Three values matter:
+Edit `.env` before the first boot. These values matter, and the app will not start without the first two:
 
 | Variable | Why it matters |
 |---|---|
-| `JWT_SECRET` | Signs session cookies. Change it from the example value, and don't change it afterwards — every existing session dies when you do. |
+| `POSTGRES_PASSWORD` | The database password. It is fixed when the database is first created: changing it later also needs `ALTER USER` inside Postgres. |
+| `JWT_SECRET` | Signs session cookies. Use a long random value, and don't change it afterwards — every existing session dies when you do. |
 | `BOOKBINDER_ADMIN_EMAIL` / `_PASS` | Seeds the first administrator, and **only** on a genuinely empty database. See [Administrator Access](#-administrator-access). |
 | `GOOGLE_BOOKS_API_KEY` | Optional but recommended. Without it, wildcard searches hit Google's unauthenticated rate limit and start returning `429`. |
 | `TRUST_PROXY_HOPS` | How many reverse proxies sit in front of the app. `1` (the default) suits a Cloudflare Tunnel or a single nginx; use `0` when the port is reachable directly. Getting this wrong matters — see below. |

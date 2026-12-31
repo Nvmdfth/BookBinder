@@ -82,6 +82,10 @@ ALTER TABLE bookshelves ADD COLUMN IF NOT EXISTS is_wishlist BOOLEAN DEFAULT FAL
 ALTER TABLE user_books ADD COLUMN IF NOT EXISTS is_read BOOLEAN DEFAULT FALSE;
 ALTER TABLE books ADD COLUMN IF NOT EXISTS description TEXT;
 
+-- Corrections one person made to their copy, laid over the shared books row.
+-- See backend/src/utils/copyDetails.js.
+ALTER TABLE user_books ADD COLUMN IF NOT EXISTS edits JSONB;
+
 -- 9. Migration: Add theme and palette columns to the users table safely
 ALTER TABLE users ADD COLUMN IF NOT EXISTS theme VARCHAR(50) DEFAULT 'dark';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS palette VARCHAR(50) DEFAULT 'indigo';

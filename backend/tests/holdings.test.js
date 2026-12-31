@@ -209,7 +209,7 @@ describe('POST /api/books/file', () => {
     expect(res.body.mapping.id).toBe(500);
 
     const insert = sqlCalls().find((c) => /INSERT INTO user_books/.test(c.sql));
-    expect(insert.params).toEqual([USERS.owner.id, 5, 42, 'Loft', null]);
+    expect(insert.params).toEqual([USERS.owner.id, 5, 42, 'Loft', null, null]);
   });
 
   it('never re-resolves the barcode, which is the whole point of filing by id', async () => {

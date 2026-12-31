@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { isLongEnough, TOO_SHORT } = require('../utils/password');
 const { query } = require('../db/db');
 const { authenticateToken, JWT_SECRET } = require('../middleware/authMiddleware');
 const { sessionCookieOptions } = require('../utils/sessionCookie');
@@ -90,7 +91,10 @@ router.put('/profile', authenticateToken, async (req, res) => {
 
     // 4. Password Update logic
     let passwordChanged = false;
-    if (newPassword && newPassword.trim().length >= 6) {
+    if (newPassword && !isLongEnough(newPassword)) {
+      return res.status(400).json({ error: TOO_SHORT });
+    }
+    if (newPassword) {
       const salt = await bcrypt.genSalt(10);
       updatedHash = await bcrypt.hash(newPassword, salt);
       passwordChanged = true;

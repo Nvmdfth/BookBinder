@@ -123,7 +123,8 @@ export default function Register() {
               className="form-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="At least 10 characters"
+              minLength={10}
               required
               disabled={loading || success}
             />

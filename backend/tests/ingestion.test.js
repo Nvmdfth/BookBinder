@@ -256,7 +256,6 @@ describe('Manual entry path (fallback layout)', () => {
     mockSql([
       [SHELF_LOOKUP, shelfOwnedByOwner],
       [BOOK_BY_ISBN, [cachedBook]],
-      [/UPDATE books SET title = COALESCE/, []],
       [MAP_DUP_CHECK, []],
       [INSERT_MAPPING, [{ id: 10 }]],
     ], { authenticatedAs: 'owner' });
@@ -433,11 +432,10 @@ describe('Catalog and mapping are written atomically', () => {
     expect(sqlText()).not.toContain('COMMIT');
   });
 
-  it('rolls back the manual-path enrichment when the book is already on the shelf', async () => {
+  it('writes nothing on the manual path when the book is already on the shelf', async () => {
     mockSql([
       [SHELF_LOOKUP, shelfOwnedByOwner],
       [BOOK_BY_ISBN, [cachedBook]],
-      [/UPDATE books SET title = COALESCE/, []],
       [MAP_DUP_CHECK, [{ id: 5 }]],
     ], { authenticatedAs: 'owner' });
 
@@ -447,8 +445,8 @@ describe('Catalog and mapping are written atomically', () => {
       .send({ bookshelfId: 100, isbn: VALID_ISBN13, title: 'Edited Title' });
 
     expect(res.status).toBe(409);
-    // The UPDATE ran, so it must be rolled back rather than committed
-    expect(sqlText().some((s) => /UPDATE books/.test(s))).toBe(true);
+    // The shared record is not this user's to change
+    expect(sqlText().some((s) => /UPDATE books/.test(s))).toBe(false);
     expect(sqlText()).toContain('ROLLBACK');
     expect(sqlText()).not.toContain('COMMIT');
     expect(sqlText().some((s) => INSERT_MAPPING.test(s))).toBe(false);

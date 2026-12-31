@@ -70,7 +70,7 @@ function authCookie(userKey, overrides = {}) {
  * matching the statement wins. Unmatched statements throw, so a test can never
  * silently pass against SQL it did not intend to run.
  *
- * Default handlers for the authMiddleware user lookup and the holdings probe are
+ * Default handlers for the authMiddleware user lookup and the holdings and own-edits probes are
  * appended last, so a test may supply its own to exercise the disabled/revoked
  * session paths or to assert on holdings.
  */
@@ -95,6 +95,8 @@ function mockSql(handlers, { authenticatedAs = 'owner', authOverrides = {} } = {
      * "held nowhere" rather than forcing each one to restate it.
      */
     [/FROM user_books ub JOIN bookshelves bs/, []],
+    // Likewise the caller's own corrections to the book: none unless a test says so
+    [/SELECT ub\.edits FROM user_books ub/, []],
     /*
      * Transaction control statements. Tests asserting atomicity read these back
      * out of sqlCalls() rather than handling them, so they default to succeeding.
