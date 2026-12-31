@@ -132,7 +132,7 @@ The published container serves both the API and the built SPA on a single port, 
 
 ### Updating
 
-GitHub tests every change to `main`, then builds the container, starts it, and publishes it for ARM as `ghcr.io/nvmdfth/bookbinder`.
+GitHub tests every change to `main`, then builds the container, starts it, and publishes it for Intel, AMD and ARM machines as `ghcr.io/nvmdfth/bookbinder`.
 
 If you run [Watchtower](https://containrrr.dev/watchtower/), it installs new versions by itself: the label on `app` in `docker-compose.yml` allows it. Set that to `false` to choose when. To update by hand, make a backup (Admin → Backups), then:
 
@@ -143,7 +143,7 @@ docker compose pull app && docker compose up -d --no-deps app
 
 **To go back**, set `BOOKBINDER_TAG` in `.env` to the full commit ID of an earlier version and run the second line again. It stays on that version until you change it back to `latest`. If the newer version changed the database, restore the backup you made too.
 
-On an Intel or AMD machine, use `docker compose up -d --build` to build it there.
+To run your own changes, `docker compose up -d --build` builds from this folder.
 
 `scripts/watchdog.sh` is an optional auto-updater for a self-hosted box: it polls the remote branch every 60s and rebuilds the stack only when a new commit lands. Set `PROJECT_DIR` and `BRANCH` inside it before use.
 
