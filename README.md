@@ -6,12 +6,13 @@
 
 **Know every book you own, and exactly where it is.**
 
-A home library you host yourself. Scan a barcode, say which shelf it went on, and find it again years later.
+An open-source home library you host yourself. Scan a barcode, say which shelf it went on, and find it again years later.
 
 [![Build](https://github.com/Nvmdfth/BookBinder/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Nvmdfth/BookBinder/actions/workflows/build.yml)
 ![Runs on Intel, AMD and ARM](https://img.shields.io/badge/runs%20on-amd64%20%7C%20arm64-1c2b8f)
 ![Docker Compose](https://img.shields.io/badge/docker-compose-1c2b8f?logo=docker&logoColor=white)
 ![PostgreSQL 16](https://img.shields.io/badge/postgresql-16-1c2b8f?logo=postgresql&logoColor=white)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-1c2b8f)](LICENSE)
 
 [Features](#features) · [Get started](#get-started) · [Updating](#updating) · [Backups](#backups) · [Development](#development)
 
@@ -313,3 +314,7 @@ BookBinder/
 ```
 
 </details>
+
+## Licence
+
+[MIT](LICENSE). Use it, change it and share it; just keep the licence text with it.
