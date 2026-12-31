@@ -3,6 +3,8 @@
  */
 const express = require('express');
 const { query, withTransaction } = require('../db/db');
+const { toCsv } = require('../utils/csv');
+const { joinCopy } = require('../utils/copyDetails');
 const { authenticateToken } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -121,6 +123,39 @@ router.get('/places', async (req, res) => {
   } catch (error) {
     console.error('List Places Error:', error);
     return res.status(500).json({ error: 'Could not load your places.' });
+  }
+});
+
+const COLUMNS = ['Title', 'Author', 'ISBN', 'Shelf', 'Place', 'Read', 'Notes', 'Publisher', 'Published', 'Pages', 'Added', 'Cover', 'Description'];
+
+/** GET /api/copies/export - Every book on the caller's own shelves, as a spreadsheet */
+router.get('/export', async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT b.title, b.author, b.isbn, bs.name AS shelf, ub.physical_location, ub.is_read, ub.notes,
+              b.publisher, b.publication_date, b.page_count, ub.created_at, b.cover_image_url, b.description
+         FROM user_books ub
+         JOIN bookshelves bs ON bs.id = ub.bookshelf_id
+         ${joinCopy()}
+        WHERE bs.user_id = $1
+        ORDER BY bs.name, b.title`,
+      [req.user.id]
+    );
+    const rows = result.rows.map((r) => [
+      r.title, r.author,
+      // Books without an ISBN are filed under an internal code that means nothing outside
+      /^(\d{9}[\dX]|\d{13})$/.test(r.isbn) ? r.isbn : null,
+      r.shelf, r.physical_location, r.is_read ? 'Yes' : 'No', r.notes,
+      r.publisher === 'Unknown Publisher' ? null : r.publisher,
+      r.publication_date, r.page_count, new Date(r.created_at).toISOString().slice(0, 10),
+      r.cover_image_url, r.description,
+    ]);
+    res.type('text/csv; charset=utf-8');
+    res.attachment(`bookbinder-${new Date().toISOString().slice(0, 10)}.csv`);
+    return res.send(toCsv(COLUMNS, rows));
+  } catch (error) {
+    console.error('Export Error:', error);
+    return res.status(500).json({ error: 'Could not export your books.' });
   }
 });
 

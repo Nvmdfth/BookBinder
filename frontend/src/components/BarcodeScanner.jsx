@@ -131,7 +131,10 @@ export default function BarcodeScanner({
     setTimeout(() => setIsPulse(false), 800);
   };
 
+  const scannedCode = useRef('');
+
   const handleScanLookup = async (barcode) => {
+    scannedCode.current = barcode;
     isScannerPausedRef.current = true;
     setIsLookupLoading(true);
     setScanError(null);
@@ -178,6 +181,15 @@ export default function BarcodeScanner({
     await stopScanner();
     if (onManualFallback) onManualFallback({ barcode, barcodeType: 'upc' });
     else onScanSuccess(barcode);
+  };
+
+  /** Right barcode, wrong book: type in the real one, keeping what was scanned. */
+  const handleWrongBook = async () => {
+    const wrongTitle = lookupDetails.title;
+    const barcode = scannedCode.current;
+    setLookupDetails(null);
+    await stopScanner();
+    onManualFallback({ barcode, barcodeType: isValidISBN(barcode) ? 'isbn' : 'upc', wrongTitle });
   };
 
   const handleConfirmYes = () => {
@@ -478,6 +490,9 @@ export default function BarcodeScanner({
                   {onConfirm ? 'File it' : 'Yes, Add'}
                 </button>
               </div>
+              {onManualFallback && (
+                <button type="button" className="text-btn" onClick={handleWrongBook}>Not this book? Type in the right one</button>
+              )}
             </div>
           )}
 

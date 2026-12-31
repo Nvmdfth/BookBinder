@@ -117,6 +117,9 @@ CREATE INDEX IF NOT EXISTS idx_book_barcodes_book_id ON book_barcodes(book_id);
 -- scan of every mapping every user has ever filed.
 CREATE INDEX IF NOT EXISTS idx_user_books_book_id ON user_books(book_id);
 
+-- Every shelf page, count and preview reads by shelf.
+CREATE INDEX IF NOT EXISTS idx_user_books_bookshelf_id ON user_books(bookshelf_id);
+
 -- 12. API Tokens: machine credentials for automated backups.
 --
 -- The browser session is a cookie carrying a signature derived from the user's

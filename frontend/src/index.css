@@ -1095,6 +1095,39 @@ select.form-input {
    is 2:3, so its foot is one and a half widths down. */
 .cover-cell { position: relative; container-type: inline-size; }
 
+.cover-read {
+  position: absolute;
+  z-index: 3;
+  top: calc(150cqw - 45px);
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cover-read span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(15, 10, 25, 0.62);
+  color: #fff;
+}
+
+.cover-read-on span { background: var(--pop); color: var(--on-pop); }
+
+.more-fields { margin-bottom: 18px; border-block: 1px solid var(--rule); }
+.more-fields summary { display: flex; align-items: center; min-height: 52px; color: var(--accent-color); font-weight: 600; cursor: pointer; }
+/* The browser's own wrapper inside <details> breaks inherited box-sizing */
+.more-fields * { box-sizing: border-box; }
+.more-fields[open] { padding-bottom: 14px; }
+
 /* Ticking several books at once */
 
 .pick-mark {

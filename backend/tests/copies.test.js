@@ -39,3 +39,16 @@ describe('POST /api/copies/bulk', () => {
     expect((await bulk(body)).status).toBe(400);
   });
 });
+
+describe('GET /api/copies/export', () => {
+  it('writes a file a spreadsheet opens safely', async () => {
+    mockSql([[/FROM user_books ub JOIN bookshelves bs .* ORDER BY bs.name/, [{
+      title: 'Commas, "quotes"', author: 'A', isbn: 'MANUAL-17', shelf: 'S', physical_location: '=HYPERLINK("x")',
+      is_read: true, notes: 'line\nbreak', publisher: 'Unknown Publisher', page_count: 12, created_at: '2026-01-02T00:00:00Z',
+    }]]]);
+    const res = await request(app).get('/api/copies/export').set('Cookie', authCookie('owner'));
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="bookbinder-.*\.csv"/);
+    const [, row] = res.text.split('\r\n');
+    expect(row).toBe('"Commas, ""quotes""",A,,S,"\'=HYPERLINK(""x"")",Yes,"line\nbreak",,,12,2026-01-02,,');
+  });
+});

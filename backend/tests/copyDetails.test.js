@@ -49,7 +49,8 @@ describe('editing a copy', () => {
 
   it('stores the correction on the mapping only', async () => {
     mockSql([SHELF, BOOK, mapping(), UPDATE]);
-    expect((await put({ details: { title: 'Right Title' } })).status).toBe(200);
+    const res = await put({ details: { title: 'Right Title' } });
+    expect(res.body).toMatchObject({ isEdited: true, book: { title: 'Right Title', author: 'A. Author' } });
     expect(JSON.parse(saved())).toEqual({ title: 'Right Title' });
     expect(catalogWrites()).toEqual([]);
   });

@@ -767,11 +767,12 @@ router.put('/mapping/:mappingId', async (req, res) => {
           const finalIsRead = isRead !== undefined ? !!isRead : currentIsRead;
           
           let finalEdits = details === null ? null : currentEdits || null;
-          if (details) {
-            const typed = readDetails(details);
+          let shared = null;
+          if (details !== undefined) {
+            const typed = readDetails(details || {});
             if (typed.title === null) return res.status(400).json({ error: 'A book needs a title.' });
-            const shared = await query('SELECT * FROM books WHERE id = $1', [bookId]);
-            finalEdits = editsFor(shared.rows[0], { ...currentEdits, ...typed });
+            shared = (await query('SELECT * FROM books WHERE id = $1', [bookId])).rows[0];
+            if (details) finalEdits = editsFor(shared, { ...currentEdits, ...typed });
           }
 
           let finalBookshelfId = bookshelfId;
@@ -817,6 +818,8 @@ router.put('/mapping/:mappingId', async (req, res) => {
           return res.json({
             message: 'Book annotations updated successfully.',
             mapping: updatedMap.rows[0],
+            // Only when details were sent: the book as this copy now shows it
+            ...(shared && { book: { ...shared, ...finalEdits }, isEdited: finalEdits !== null }),
           });
         } catch (err) {
           console.error('Update Mapping SQL Error:', err);
@@ -1082,7 +1085,7 @@ router.get('/roulette', async (req, res) => {
 
   try {
     const randomBookRes = await query(
-      `SELECT ub.id AS mapping_id, b.title, b.author, b.cover_image_url, bs.name AS bookshelf_name, bs.id AS bookshelf_id
+      `SELECT ub.id AS mapping_id, b.isbn, b.title, b.author, b.cover_image_url, bs.name AS bookshelf_name, bs.id AS bookshelf_id
        FROM user_books ub
        ${joinCopy()}
        JOIN bookshelves bs ON ub.bookshelf_id = bs.id

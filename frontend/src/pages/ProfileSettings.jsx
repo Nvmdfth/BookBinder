@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import { parseCsv } from '../utils/csv';
 import { useAuth } from '../context/AuthProvider';
 import { useTheme } from '../context/ThemeProvider';
 import { 
   User, Mail, ShieldAlert, Key, Upload, AlertCircle, CheckCircle,
-  FileSpreadsheet, Play, CheckCircle2, MinusCircle, RefreshCw, X, Plus, FolderPlus, Info,
+  FileSpreadsheet, Download, Play, CheckCircle2, MinusCircle, RefreshCw, X, Plus, FolderPlus, Info,
   Sun, Moon, ShieldCheck, LogOut, ChevronRight
 } from 'lucide-react';
 
@@ -178,23 +179,12 @@ export default function ProfileSettings() {
 
   const parseCsvFile = (text) => {
     try {
-      const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
-      if (lines.length === 0) throw new Error('Loaded CSV spreadsheet is empty.');
-      
-      const parsedHeaders = splitCsvLine(lines[0]);
-      if (parsedHeaders.length === 0) throw new Error('Failed to resolve CSV headers.');
+      const [parsedHeaders, ...lines] = parseCsv(text);
+      if (!parsedHeaders) throw new Error('This file is empty.');
 
-      const rows = [];
-      for (let i = 1; i < lines.length; i++) {
-        const values = splitCsvLine(lines[i]);
-        if (values.length === 0) continue;
-        
-        const rowObj = {};
-        parsedHeaders.forEach((header, idx) => {
-          rowObj[header] = values[idx] !== undefined ? values[idx] : '';
-        });
-        rows.push(rowObj);
-      }
+      const rows = lines.map((values) =>
+        Object.fromEntries(parsedHeaders.map((header, idx) => [header, values[idx] ?? '']))
+      );
 
       setHeaders(parsedHeaders);
       setParsedRows(rows);
@@ -203,25 +193,6 @@ export default function ProfileSettings() {
     } catch (err) {
       alert('Failed parsing CSV spreadsheet: ' + err.message);
     }
-  };
-
-  const splitCsvLine = (line) => {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        inQuotes = !inQuotes;
-      } else if (char === ',' && !inQuotes) {
-        result.push(current.trim().replace(/^"(.*)"$/, '$1'));
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    result.push(current.trim().replace(/^"(.*)"$/, '$1'));
-    return result;
   };
 
   // 🧠 Smart Regex Auto-determine Field Mapping Engine (Req 1.3 mapping)
@@ -669,6 +640,19 @@ export default function ProfileSettings() {
             <FileSpreadsheet size={18} />
             <span>Import a file</span>
           </button>
+        </div>
+      </div>
+
+      <div style={styles.bulkImportCard} className="card">
+        <h2 style={styles.cardTitle}>Export books</h2>
+        <div style={styles.bulkImportContent}>
+          <p style={{ ...styles.bulkImportText, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            Every book on your own shelves, with places and notes, as a spreadsheet file.
+          </p>
+          <a className="btn btn-secondary" href="/api/copies/export" download style={{ width: 'fit-content' }}>
+            <Download size={18} aria-hidden="true" />
+            <span>Export my books</span>
+          </a>
         </div>
       </div>
 

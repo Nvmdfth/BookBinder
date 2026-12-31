@@ -89,6 +89,42 @@ router.post('/', async (req, res) => {
   }
 });
 
+/** As many spines as the library page ever draws for one shelf. */
+const PREVIEW_BOOKS = 60;
+
+/**
+ * GET /api/bookshelves/preview - The newest books on every shelf, spine details only
+ *
+ * The library page draws a strip of spines per shelf. Fetching each shelf whole
+ * for that grew with the library: descriptions, notes and all.
+ */
+router.get('/preview', async (req, res) => {
+  try {
+    const result = await query(
+      `WITH recent AS (
+         SELECT ub.*, ROW_NUMBER() OVER (PARTITION BY ub.bookshelf_id ORDER BY ub.created_at DESC, ub.id DESC) AS place_in_shelf
+           FROM user_books ub
+           JOIN bookshelves bs ON bs.id = ub.bookshelf_id
+           JOIN users owner ON owner.id = bs.user_id
+          WHERE bs.user_id = $1
+             OR (NOT COALESCE(owner.is_disabled, FALSE)
+                 AND bs.id IN (SELECT bookshelf_id FROM shelf_shares WHERE shared_with_user_id = $1))
+       )
+       SELECT ub.id AS mapping_id, ub.bookshelf_id, b.isbn, b.title, b.author, b.page_count,
+              ub.physical_location, ub.is_read, ub.created_at AS mapping_created_at
+         FROM recent ub
+         ${joinCopy()}
+        WHERE ub.place_in_shelf <= $2
+        ORDER BY ub.created_at DESC, ub.id DESC`,
+      [req.user.id, PREVIEW_BOOKS]
+    );
+    return res.json(result.rows);
+  } catch (error) {
+    console.error('Shelf Preview Error:', error);
+    return res.status(500).json({ error: 'Could not load the books on your shelves.' });
+  }
+});
+
 /**
  * GET /api/bookshelves/:id - Fetch individual bookshelf details & mapped books
  */

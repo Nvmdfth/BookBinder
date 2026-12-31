@@ -101,17 +101,17 @@ export default function Dashboard() {
     setRouletteError(null);
   };
 
-  /** The covers behind each shelf. A shelf that fails simply draws no spines. */
-  const fetchBooks = async (list) => {
-    const results = await Promise.allSettled(
-      list.filter((s) => s.book_count > 0).map(async (s) => {
-        const res = await fetch(`/api/bookshelves/${s.id}`);
-        if (!res.ok) throw new Error(`Shelf ${s.id} failed`);
-        const data = await res.json();
-        return [s.id, data.books || []];
-      })
-    );
-    setBooksByShelf(Object.fromEntries(results.filter((r) => r.status === 'fulfilled').map((r) => r.value)));
+  /** The newest books on each shelf, for its spines. If this fails, shelves simply draw none. */
+  const fetchBooks = async () => {
+    try {
+      const res = await fetch('/api/bookshelves/preview');
+      const rows = res.ok ? await res.json() : [];
+      const byShelf = {};
+      for (const b of Array.isArray(rows) ? rows : []) (byShelf[b.bookshelf_id] ||= []).push(b);
+      setBooksByShelf(byShelf);
+    } catch (err) {
+      console.warn('Shelf preview failed:', err);
+    }
   };
 
   const fetchShelves = async () => {
@@ -120,7 +120,7 @@ export default function Dashboard() {
       if (!res.ok) throw new Error('Failed to retrieve bookshelves list.');
       const data = await res.json();
       setShelves(data);
-      fetchBooks(data);
+      fetchBooks();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -178,7 +178,7 @@ export default function Dashboard() {
   const myBooks = useMemo(() => {
     const all = shelves
       .filter((s) => s.role === 'owner')
-      .flatMap((s) => (booksByShelf[s.id] || []).map((b) => ({ ...b, bookshelf_id: s.id })));
+      .flatMap((s) => booksByShelf[s.id] || []);
     return sortBooks(all, 'recent');
   }, [shelves, booksByShelf]);
 
@@ -335,9 +335,7 @@ export default function Dashboard() {
                   title={rouletteBook.title}
                   author={rouletteBook.author}
                   coverUrl={rouletteBook.cover_image_url}
-                  seed={seedOf(
-                    Object.values(booksByShelf).flat().find((b) => b.mapping_id === rouletteBook.mapping_id) || rouletteBook
-                  )}
+                  seed={seedOf(rouletteBook)}
                   style={{ width: 190 }}
                 />
                 <h3>{rouletteBook.title}</h3>

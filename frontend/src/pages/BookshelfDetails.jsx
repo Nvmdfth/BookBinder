@@ -35,6 +35,38 @@ const VIEWS = [
   { value: 'list', label: 'List', icon: <List size={20} /> },
 ];
 
+/** What can be corrected on a copy, in the order it is asked for. */
+const DETAIL_FIELDS = [
+  ['title', 'Title', { required: true, maxLength: 255 }],
+  ['author', 'Author', { maxLength: 255 }],
+  ['coverImageUrl', 'Cover image link', { type: 'url', placeholder: 'https://' }],
+  ['description', 'Description'],
+  ['publisher', 'Publisher', { maxLength: 255 }],
+  ['publicationDate', 'Published', { maxLength: 100 }],
+  ['pageCount', 'Pages', { type: 'number', min: 1 }],
+];
+
+/** A book's details as form values. The server's stand-ins for "not known" show as blank. */
+const detailsOf = (b) => ({
+  title: b.title || '',
+  author: b.author === 'Unknown Author' ? '' : b.author || '',
+  coverImageUrl: b.cover_image_url || '',
+  description: b.description || '',
+  publisher: b.publisher === 'Unknown Publisher' ? '' : b.publisher || '',
+  publicationDate: b.publication_date || '',
+  pageCount: b.page_count ? String(b.page_count) : '',
+});
+
+/** The saved details to show, when the reply carries any. */
+const shownDetails = ({ book, isEdited }) => {
+  if (!book) return {};
+  const { title, author, publisher, cover_image_url, page_count, publication_date, description } = book;
+  return { title, author, publisher, cover_image_url, page_count, publication_date, description, is_edited: isEdited };
+};
+
+/** Books drawn at a time. More arrive as the end of the shelf comes into view. */
+const BATCH = 120;
+
 const ROLE_NOTE = { collaborator: 'you can edit', view: 'view only' };
 
 /** How long a removed book can still be brought back. */
@@ -76,6 +108,7 @@ export default function BookshelfDetails() {
   // A UPC-A the catalog could not resolve. Carried through the manual form so
   // the barcode is learned against whatever book the user files it as.
   const [scannedBarcode, setScannedBarcode] = useState('');
+  const [scannedWrongly, setScannedWrongly] = useState(''); // the title a barcode came up as, when it was wrong
 
   // v1.5 Grid/List View and Reassignment States
   const [viewMode, setViewMode] = useState(() => readSetting(VIEW_MODE_KEY, 'grid'));
@@ -136,6 +169,7 @@ export default function BookshelfDetails() {
   // Annotation Edit Forms State
   const [editLocation, setEditLocation] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editDetails, setEditDetails] = useState({});
 
   // Wildcard Search Forms State (Req 1.2 Search)
   const [searchQuery, setSearchQuery] = useState('');
@@ -335,7 +369,8 @@ export default function BookshelfDetails() {
   }, [shelf]);
 
   /** Clear the manual form and open it, seeded with whatever the scan produced. */
-  const openManualForm = ({ isbn = '', barcode = '' } = {}) => {
+  const openManualForm = ({ isbn = '', barcode = '', wrongTitle = '' } = {}) => {
+    setScannedWrongly(wrongTitle);
     setPrefilledIsbn(isbn);
     setManualIsbn(isbn);
     setScannedBarcode(barcode);
@@ -356,9 +391,9 @@ export default function BookshelfDetails() {
    * on the lookup, so go straight to the form — re-posting the scan would only
    * repeat a failure the server answered instantly.
    */
-  const handleManualFallback = ({ barcode }) => {
+  const handleManualFallback = ({ barcode, barcodeType, wrongTitle }) => {
     setScanMessage(null);
-    openManualForm({ barcode });
+    openManualForm(barcodeType === 'isbn' ? { isbn: barcode, wrongTitle } : { barcode, wrongTitle });
   };
 
   const handleScanSuccess = async (isbn, place = scanPlace) => {
@@ -546,9 +581,15 @@ export default function BookshelfDetails() {
     }
   };
 
-  const handleUpdateAnnotations = async (e) => {
-    e.preventDefault();
+  /** `details` null puts the original title, cover and so on back. */
+  const handleUpdateAnnotations = async (e, details) => {
+    e?.preventDefault();
     if (!editingMapping) return;
+
+    // Only what was changed, so an untouched field keeps following the shared record
+    const before = detailsOf(editingMapping);
+    const changed = Object.entries(editDetails).filter(([k, v]) => v.trim() !== before[k]);
+    if (details === undefined && changed.length > 0) details = Object.fromEntries(changed);
 
     setActionLoading(true);
     try {
@@ -559,6 +600,7 @@ export default function BookshelfDetails() {
           physicalLocation: editLocation,
           notes: editNotes,
           targetBookshelfId: targetBookshelfId || null,
+          details,
         }),
       });
 
@@ -578,7 +620,7 @@ export default function BookshelfDetails() {
           ...prev,
           books: prev.books.map((b) =>
             b.mapping_id === editingMapping.mapping_id
-              ? { ...b, physical_location: data.mapping.physical_location, notes: data.mapping.notes }
+              ? { ...b, physical_location: data.mapping.physical_location, notes: data.mapping.notes, ...shownDetails(data) }
               : b
           ),
         }));
@@ -810,6 +852,10 @@ export default function BookshelfDetails() {
     [shelf, bookSearchQuery, readFilter, locationFilter, sortMode]
   );
 
+  const [drawn, setDrawn] = useState(BATCH);
+  useEffect(() => setDrawn(BATCH), [id, bookSearchQuery, readFilter, locationFilter, sortMode, viewMode]);
+  const drawnBooks = filteredBooks.slice(0, drawn);
+
   /** Grid or list, remembered across shelves and sessions. */
   const chooseViewMode = (mode) => {
     setViewMode(mode);
@@ -825,6 +871,7 @@ export default function BookshelfDetails() {
   const startEditing = (b) => {
     setEditLocation(b.physical_location || '');
     setEditNotes(b.notes || '');
+    setEditDetails(detailsOf(b));
     setTargetBookshelfId('');
     setViewingBook(null);
     setEditingMapping(b);
@@ -856,6 +903,9 @@ export default function BookshelfDetails() {
 
   const isCollaborator = shelf.accessRole === 'owner' || shelf.accessRole === 'collaborator';
   const isList = activeTab === 'list';
+  const moreBooks = drawn < filteredBooks.length && (
+    <MoreBooks key={drawn} onMore={() => setDrawn((n) => n + BATCH)} />
+  );
   const allPlaced = locationFilter === NO_PLACE && placeless === 0;
   // Spines are too narrow to tick, so selecting shows covers instead
   const shownView = picked && viewMode === 'spines' ? 'grid' : viewMode;
@@ -1057,7 +1107,9 @@ export default function BookshelfDetails() {
               <p className="card" style={styles.note}>
                 <AlertTriangle size={20} style={{ flex: 'none' }} aria-hidden="true" />
                 <span>
-                  {scannedBarcode
+                  {scannedWrongly
+                    ? <>That barcode came up as <strong>{scannedWrongly}</strong>. Fill in what your book says. Other people&apos;s copies stay as they are.</>
+                    : scannedBarcode
                     ? <>Barcode <strong>{scannedBarcode}</strong> is a shop code, not an ISBN. Fill in the book once and scanning it again will add it straight away.</>
                     : <>No match for ISBN <strong>{prefilledIsbn}</strong>. Fill in what you know.</>}
                 </span>
@@ -1229,11 +1281,11 @@ export default function BookshelfDetails() {
 
             {filteredBooks.length > 0 && shownView === 'spines' && (
               <div className="cloth cloth-strip">
-                <ShelfRail books={filteredBooks} onOpen={(b) => setViewingBook(b.mapping_id)} />
+                <ShelfRail books={drawnBooks} onOpen={(b) => setViewingBook(b.mapping_id)} more={moreBooks} />
               </div>
             )}
 
-            {filteredBooks.length > 0 && shownView === 'list' && filteredBooks.map((b) => (
+            {filteredBooks.length > 0 && shownView === 'list' && drawnBooks.map((b) => (
               <div key={b.mapping_id} className="book-row">
                 <button
                   type="button"
@@ -1255,7 +1307,7 @@ export default function BookshelfDetails() {
 
             {filteredBooks.length > 0 && shownView !== 'spines' && shownView !== 'list' && (
               <div className="cover-grid">
-                {filteredBooks.map((b) => (
+                {drawnBooks.map((b) => (
                   <div key={b.mapping_id} className="cover-cell">
                     <button
                       type="button"
@@ -1265,16 +1317,30 @@ export default function BookshelfDetails() {
                       aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}${b.is_read ? ', read' : ''}`}
                     >
                       {picked && <PickMark on={picked.has(b.mapping_id)} />}
-                      {cover(b, true)}
+                      {cover(b, !isCollaborator)}
                       <span className="cover-caption">
                         <span className="cover-caption-title">{b.title}</span>
                         <span>{b.author || 'Unknown author'}</span>
                       </span>
                     </button>
+                    {isCollaborator && !picked && (
+                      <button
+                        type="button"
+                        className={`cover-read${b.is_read ? ' cover-read-on' : ''}`}
+                        onClick={() => handleToggleReadStatus(b)}
+                        aria-pressed={Boolean(b.is_read)}
+                        aria-label={`Read ${b.title}`}
+                        title={b.is_read ? 'Read' : 'Mark as read'}
+                      >
+                        <span><Check size={18} aria-hidden="true" /></span>
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             )}
+
+            {shownView !== 'spines' && moreBooks}
           </>
         )}
       </div>
@@ -1457,6 +1523,32 @@ export default function BookshelfDetails() {
                 </select>
               </div>
             )}
+            <details className="more-fields">
+              <summary>Fix the title, author, cover or description</summary>
+              <p className="text-muted" style={{ marginBottom: 14 }}>Only this copy changes.</p>
+              {DETAIL_FIELDS.map(([key, label, props]) => (key === 'description' ? (
+                <div key={key} className="form-group">
+                  <label className="form-label" htmlFor="edit-description">{label}</label>
+                  <textarea
+                    id="edit-description"
+                    className="form-input"
+                    rows={5}
+                    value={editDetails[key]}
+                    onChange={(e) => setEditDetails((d) => ({ ...d, [key]: e.target.value }))}
+                    disabled={actionLoading}
+                  />
+                </div>
+              ) : (
+                <React.Fragment key={key}>
+                  {textField(`edit-${key}`, label, editDetails[key], (v) => setEditDetails((d) => ({ ...d, [key]: v })), props)}
+                </React.Fragment>
+              )))}
+              {editingMapping.is_edited && (
+                <button type="button" className="text-btn" onClick={() => handleUpdateAnnotations(null, null)} disabled={actionLoading}>
+                  Put the original details back
+                </button>
+              )}
+            </details>
             <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setEditingMapping(null)} disabled={actionLoading}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={actionLoading}>
@@ -1534,6 +1626,25 @@ export default function BookshelfDetails() {
       )}
     </div>
   );
+}
+
+/** Draws the next batch as it nears the screen; still a button where that is not supported. */
+function MoreBooks({ onMore }) {
+  const ref = useRef(null);
+  const latest = useRef(onMore);
+  latest.current = onMore;
+
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && latest.current(),
+      { rootMargin: '1200px' }
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return <button ref={ref} type="button" className="btn btn-secondary" style={{ margin: '24px auto' }} onClick={onMore}>Show more</button>;
 }
 
 /** The tick on a book while several are being chosen. */

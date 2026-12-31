@@ -136,4 +136,14 @@ describe('Filing a scan tray into a shelf', () => {
       expect(sent).toEqual(['Row 1', 'Row 2']);
     });
   });
+
+  it('opens the form with the ISBN kept when the scan found the wrong book', async () => {
+    const user = userEvent.setup();
+    renderShelf();
+    await user.click(await screen.findByRole('button', { name: /start barcode scanner/i }));
+    act(() => scannerProps.current.onManualFallback({ barcode: '9780441013593', barcodeType: 'isbn', wrongTitle: 'Not Dune' }));
+    expect(await screen.findByText('Not Dune')).toBeInTheDocument();
+    expect(screen.getByLabelText('ISBN')).toHaveValue('9780441013593');
+    expect(screen.getByLabelText('Title')).toHaveValue('');
+  });
 });

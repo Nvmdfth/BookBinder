@@ -6,6 +6,7 @@ import BarcodeScanner from './BarcodeScanner';
 import BookVolume from './BookVolume';
 import PlaceField from './PlaceField';
 import { useAuth } from '../context/AuthProvider';
+import { isValidISBN } from '../utils/isbn';
 import { usePlaces } from '../utils/usePlaces';
 import { readJSON, writeJSON, removeSetting } from '../utils/storage';
 
@@ -56,6 +57,7 @@ export default function ScanModal({ onClose }) {
   const [step, setStep] = useState('scanning');
   const [pending, setPending] = useState(null);
   const [pendingBarcode, setPendingBarcode] = useState('');
+  const [wrongTitle, setWrongTitle] = useState(''); // what the scan found, when it was not this book
 
   const [tray, setTray] = useState(() =>
     trayStorageKey ? readJSON(trayStorageKey, []) : []
@@ -116,6 +118,7 @@ export default function ScanModal({ onClose }) {
   const backToScanning = () => {
     setPending(null);
     setPendingBarcode('');
+    setWrongTitle('');
     setManualTitle('');
     setManualAuthor('');
     setStep('scanning');
@@ -142,10 +145,11 @@ export default function ScanModal({ onClose }) {
    * unresolvable ISBN or an unlearned UPC), so the form is the only thing on
    * screen and restarting the camera afterwards costs one tap.
    */
-  const handleUnresolved = (barcode) => {
+  const handleUnresolved = (barcode, foundTitle = '') => {
     setMessage(null);
     setPending(null);
     setPendingBarcode(barcode || '');
+    setWrongTitle(foundTitle);
     setManualTitle('');
     setManualAuthor('');
     setStep('manual');
@@ -214,7 +218,8 @@ export default function ScanModal({ onClose }) {
         coverUrl: null,
         // Carried so learnBarcodeAlias records it and the next scan of this
         // cover resolves locally instead of returning to this form.
-        barcode: pendingBarcode,
+        // An ISBN names the book itself, so it is filed as one instead.
+        ...(wrongTitle && isValidISBN(pendingBarcode) ? { isbn: pendingBarcode } : { barcode: pendingBarcode }),
         shelfId: shelf.id,
         shelfName: shelf.name,
         place: place.trim(),
@@ -246,6 +251,7 @@ export default function ScanModal({ onClose }) {
                   bookshelfId: row.shelfId,
                   title: row.title,
                   author: row.author || null,
+                  isbn: row.isbn,
                   scannedBarcode: row.barcode || null,
                   physicalLocation: row.place || null,
                 }),
@@ -369,7 +375,7 @@ export default function ScanModal({ onClose }) {
           paused={step !== 'scanning'}
           onConfirm={handleConfirm}
           onScanSuccess={handleUnresolved}
-          onManualFallback={({ barcode }) => handleUnresolved(barcode)}
+          onManualFallback={({ barcode, wrongTitle: found }) => handleUnresolved(barcode, found)}
         />
 
         {step === 'holdings' && pending && (
@@ -461,12 +467,13 @@ export default function ScanModal({ onClose }) {
         {step === 'manual' && (
           <form style={styles.panel} onSubmit={addManualToTray}>
             <span className="eyebrow" style={{ color: 'var(--accent-color)' }}>
-              Not in any catalog
+              {wrongTitle ? 'Type in the right book' : 'Not in any catalog'}
             </span>
 
             <p style={styles.panelNote}>
-              No provider could identify this barcode. Enter it once and the code is
-              remembered for next time.
+              {wrongTitle
+                ? `This barcode came up as ${wrongTitle}. Fill in what your book says.`
+                : 'No provider could identify this barcode. Enter it once and the code is remembered for next time.'}
             </p>
 
             {pendingBarcode && <code style={styles.barcodeChip}>{pendingBarcode}</code>}
