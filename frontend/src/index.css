@@ -36,7 +36,6 @@
      this below. Enforced by src/tests/themeContrast.test.js. */
   --danger-text: var(--danger-color);
 
-  --shadow-sm: 0 1px 2px rgba(20, 5, 25, 0.08);
   --shadow-md: 0 1px 2px rgba(20, 5, 25, 0.22), 0 8px 16px -8px rgba(20, 5, 25, 0.42);
   --shadow-lg: 0 2px 4px rgba(20, 5, 25, 0.18), 0 22px 40px -16px rgba(20, 5, 25, 0.5);
 
@@ -380,12 +379,6 @@ button, input, textarea, select { font-family: inherit; font-size: inherit; }
   border-radius: var(--radius-md);
 }
 
-.rule-line, .rule-solid, .rule-double {
-  border: 0;
-  border-top: 1px solid var(--rule);
-  margin: 14px 0;
-}
-
 .eyebrow { display: inline-block; font-size: var(--step--1); color: var(--text-muted); }
 .typed { font-size: var(--step--1); color: var(--text-secondary); }
 
@@ -402,9 +395,7 @@ button, input, textarea, select { font-family: inherit; font-size: inherit; }
   white-space: nowrap;
 }
 
-.stamp-success { color: var(--success-color); }
 .stamp-warning { color: var(--warning-color); }
-.stamp-muted { background: var(--sunk); color: var(--text-secondary); }
 
 /* --------------------------------------------------------------------------
    Buttons
@@ -924,8 +915,6 @@ select.form-input {
   border-bottom: 3px solid var(--text-primary);
 }
 
-.mini-shelf-empty { height: 34px; }
-
 .mini-spine {
   flex: none;
   border-radius: 2px 2px 0 0;
@@ -1344,16 +1333,6 @@ body:has(.select-bar) .toast { bottom: calc(148px + env(safe-area-inset-bottom))
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* A wide table read as one card per row on a phone, so no action hides
-   behind a sideways scroll. */
-@media (max-width: 860px) {
-  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; }
-  .stack-table thead { display: none; }
-  .stack-table tr { padding: 10px 0; }
-  .stack-table td { padding: 6px 14px !important; text-align: left !important; }
-  .stack-table td > div { flex-wrap: wrap; justify-content: flex-start !important; }
 }
 
 /* --------------------------------------------------------------------------

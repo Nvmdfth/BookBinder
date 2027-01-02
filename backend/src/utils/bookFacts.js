@@ -65,4 +65,4 @@ function genreOf(subjects) {
   return best || (isFiction ? 'Fiction' : null);
 }
 
-module.exports = { parseSeries, genreOf, GENRE_NAMES: [...GENRES.map(([name]) => name), 'Fiction'] };
+module.exports = { parseSeries, genreOf };

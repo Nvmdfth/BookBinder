@@ -147,8 +147,6 @@ docker compose pull app && docker compose up -d --no-deps app
 
 To run your own changes, `docker compose up -d --build` builds from this folder.
 
-`scripts/watchdog.sh` is an optional auto-updater for a self-hosted box: it polls the remote branch every 60s and rebuilds the stack only when a new commit lands. Set `PROJECT_DIR` and `BRANCH` inside it before use.
-
 ## Administrator access
 
 `BOOKBINDER_ADMIN_EMAIL` and `BOOKBINDER_ADMIN_PASS` seed the first administrator, and only ever on a **genuinely empty** database — the seeding step is skipped as soon as any user exists. Changing the password in the app is therefore permanent: restarting the stack will not revert it, and editing `.env` afterwards has no effect on an existing install.
@@ -308,7 +306,6 @@ BookBinder/
 │       └── tests/         Vitest + Testing Library
 ├── e2e/                   Playwright suite and design tour
 ├── docs/screenshots/      the pictures on this page
-├── scripts/watchdog.sh    optional auto-deploy poller (see Deployment)
 ├── docker-compose.yml     app + db, two named volumes, backups folder
 └── Dockerfile             two stages: build the SPA, then serve it from Express
 ```
