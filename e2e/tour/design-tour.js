@@ -148,7 +148,7 @@ async function tourInteractionStates(page, shelfIds) {
 
   // Client-side validation: mismatched new passwords never reach the server.
   await page.goto(`${BASE}/profile`);
-  await page.getByPlaceholder('Leave blank to keep current').fill('one-password-1');
+  await page.getByPlaceholder('At least 10 characters').fill('one-password-1');
   await page.getByPlaceholder('Repeat new password').fill('other-password-2');
   await page.getByPlaceholder('Enter current password to save changes').fill('irrelevant');
   await page.getByRole('button', { name: 'Save Settings' }).click();

@@ -27,7 +27,7 @@ test.describe('Password change', () => {
     await page.goto('/profile');
     await expect(page.getByRole('heading', { name: 'Account Settings' })).toBeVisible();
 
-    await page.getByPlaceholder('Leave blank to keep current').fill(NEW_PASSWORD);
+    await page.getByPlaceholder('At least 10 characters').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Repeat new password').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Enter current password to save changes').fill(account.password);
     await page.getByRole('button', { name: 'Save Settings' }).click();
@@ -61,7 +61,7 @@ test.describe('Password change', () => {
     expect(before, 'no session cookie after sign-in').toBeDefined();
 
     await page.goto('/profile');
-    await page.getByPlaceholder('Leave blank to keep current').fill(NEW_PASSWORD);
+    await page.getByPlaceholder('At least 10 characters').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Repeat new password').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Enter current password to save changes').fill(account.password);
     await page.getByRole('button', { name: 'Save Settings' }).click();
@@ -85,7 +85,7 @@ test.describe('Password change', () => {
     await signIn(page, account);
 
     await page.goto('/profile');
-    await page.getByPlaceholder('Leave blank to keep current').fill(NEW_PASSWORD);
+    await page.getByPlaceholder('At least 10 characters').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Repeat new password').fill(NEW_PASSWORD);
     await page.getByPlaceholder('Enter current password to save changes').fill(account.password);
     await page.getByRole('button', { name: 'Save Settings' }).click();

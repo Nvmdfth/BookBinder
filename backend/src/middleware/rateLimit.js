@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 /** Fifteen minutes, the window both limiters below count within. */
 const WINDOW_MS = 15 * 60 * 1000;
