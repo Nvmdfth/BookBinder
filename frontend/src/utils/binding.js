@@ -69,13 +69,3 @@ export function spineSize(book) {
     height: 180 + (hash % 47),
   };
 }
-
-/** Darken a hex colour by a factor. */
-export function shade(hex, factor) {
-  const n = parseInt(hex.slice(1), 16);
-  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v * factor)));
-  const r = clamp((n >> 16) & 255);
-  const g = clamp((n >> 8) & 255);
-  const b = clamp(n & 255);
-  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-}
